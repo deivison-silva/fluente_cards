@@ -1,3 +1,4 @@
+import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
@@ -87,15 +88,6 @@ class _HomeLoadedView extends StatelessWidget {
   final VoidCallback onStartReview;
   final VoidCallback onOpenLibrary;
 
-  String _formatDate(DateTime dateTime) {
-    final local = dateTime.toLocal();
-    final day = local.day.toString().padLeft(2, '0');
-    final month = local.month.toString().padLeft(2, '0');
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '$day/$month às $hour:$minute';
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -109,7 +101,7 @@ class _HomeLoadedView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(left: 4, bottom: 12),
             child: Text(
-              'Olá, ${profile.displayName}',
+              FunCopy.greeting(profile.displayName, DateTime.now()),
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -120,7 +112,7 @@ class _HomeLoadedView extends StatelessWidget {
           state: state,
           nextReviewLabel: state.nextScheduledReviewAt == null
               ? null
-              : _formatDate(state.nextScheduledReviewAt!),
+              : formatUntil(state.nextScheduledReviewAt!, DateTime.now()),
           onStartReview: onStartReview,
           onOpenLibrary: onOpenLibrary,
         ),
@@ -218,9 +210,7 @@ class _DailyGoalCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    reached
-                        ? 'Meta diária batida!'
-                        : 'Meta diária: $reviewed de $goal',
+                    FunCopy.goalProgress(reviewed: reviewed, goal: goal),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -318,9 +308,7 @@ class _DailyHeroCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                nextReviewLabel != null
-                    ? 'Próxima revisão agendada para $nextReviewLabel.'
-                    : 'Você concluiu todas as revisões pendentes por agora.',
+                FunCopy.allDoneHome(nextReviewLabel),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSecondaryContainer,
                 ),
@@ -353,7 +341,7 @@ class _DailyHeroCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Pratique alguns minutos agora para manter sua memória em dia.',
+              FunCopy.dueNudge(state.dueCount + DateTime.now().day),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onPrimaryContainer,
               ),

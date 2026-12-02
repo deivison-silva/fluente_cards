@@ -2,20 +2,21 @@ import 'dart:developer';
 
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/domain/review_streak.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class _UndoSnapshot {
   const _UndoSnapshot({
-    required this.queue,
-    required this.previousIndex,
+    required this.previousState,
     required this.previousCard,
     required this.reviewId,
   });
 
-  final List<Flashcard> queue;
-  final int previousIndex;
+  /// Session state right before the rating (answer visible), so undo also
+  /// restores the session counters.
+  final ReviewInProgress previousState;
   final Flashcard previousCard;
 
   /// Id of the review log stored for the rating, removed on undo so the
@@ -43,7 +44,7 @@ class ReviewCubit extends Cubit<ReviewState> {
     try {
       final dueCards = await _repository.getDueCards();
       if (dueCards.isEmpty) {
-        emit(const ReviewEmpty());
+        emit(ReviewEmpty(nextDueAt: await _nextDueAt()));
         return;
       }
       emit(
@@ -72,7 +73,10 @@ class ReviewCubit extends Cubit<ReviewState> {
     }
     try {
       final dueCards = await _repository.getDueCards();
-      if (dueCards.isEmpty) return false;
+      if (dueCards.isEmpty) {
+        emit(ReviewEmpty(nextDueAt: await _nextDueAt()));
+        return false;
+      }
       emit(
         ReviewInProgress(
           queue: dueCards,
@@ -89,6 +93,26 @@ class ReviewCubit extends Cubit<ReviewState> {
         ),
       );
       return false;
+    }
+  }
+
+  Future<DateTime?> _nextDueAt() async {
+    DateTime? next;
+    for (final card in await _repository.getAllCards()) {
+      if (next == null || card.nextReviewAt.isBefore(next)) {
+        next = card.nextReviewAt;
+      }
+    }
+    return next;
+  }
+
+  Future<ReviewActivity> _activity(DateTime now) async {
+    try {
+      return ReviewActivity.from(await _repository.getReviewTimestamps(), now);
+    } catch (error) {
+      // Only decorates the summary; never fail the session over it.
+      log('FluentCards: failed to load review activity', error: error);
+      return const ReviewActivity(streakDays: 0, reviewedToday: 0);
     }
   }
 
@@ -121,11 +145,14 @@ class ReviewCubit extends Cubit<ReviewState> {
       );
 
       _lastUndo = _UndoSnapshot(
-        queue: current.queue,
-        previousIndex: current.currentIndex,
+        previousState: current,
         previousCard: previousCard,
         reviewId: reviewId,
       );
+
+      final isCorrect = rating != ReviewRating.again;
+      final correctCount = current.correctCount + (isCorrect ? 1 : 0);
+      final againCount = current.againCount + (isCorrect ? 0 : 1);
 
       // Cards that fell into an intraday learning step (10 min / 1 h) go back
       // to the end of this session's queue instead of waiting for a reload.
@@ -135,10 +162,15 @@ class ReviewCubit extends Cubit<ReviewState> {
 
       final nextIndex = current.currentIndex + 1;
       if (nextIndex >= nextQueue.length) {
+        final activity = await _activity(now);
         emit(
           ReviewCompleted(
             reviewedCount: nextQueue.map((card) => card.id).toSet().length,
             canUndo: true,
+            correctCount: correctCount,
+            againCount: againCount,
+            streakDays: activity.streakDays,
+            reviewedToday: activity.reviewedToday,
           ),
         );
         return;
@@ -150,6 +182,10 @@ class ReviewCubit extends Cubit<ReviewState> {
           currentIndex: nextIndex,
           isAnswerVisible: false,
           canUndo: true,
+          lastRating: rating,
+          combo: isCorrect ? current.combo + 1 : 0,
+          correctCount: correctCount,
+          againCount: againCount,
         ),
       );
     } catch (error) {
@@ -181,14 +217,7 @@ class ReviewCubit extends Cubit<ReviewState> {
       await _repository.saveCard(snapshot.previousCard);
       await _repository.deleteReview(snapshot.reviewId);
       _lastUndo = null;
-      emit(
-        ReviewInProgress(
-          queue: snapshot.queue,
-          currentIndex: snapshot.previousIndex,
-          isAnswerVisible: true,
-          canUndo: false,
-        ),
-      );
+      emit(snapshot.previousState.copyWith(canUndo: false));
       return true;
     } catch (error) {
       log('FluentCards: failed to undo rating', error: error);

@@ -207,14 +207,27 @@ void main() {
           currentIndex: 1,
           isAnswerVisible: false,
           canUndo: true,
+          lastRating: ReviewRating.good,
+          combo: 1,
+          correctCount: 1,
         ),
         ReviewInProgress(
           queue: sampleCards,
           currentIndex: 1,
           isAnswerVisible: true,
           canUndo: true,
+          lastRating: ReviewRating.good,
+          combo: 1,
+          correctCount: 1,
         ),
-        const ReviewCompleted(reviewedCount: 2, canUndo: true),
+        // Both ratings counted; one review stored per card today.
+        const ReviewCompleted(
+          reviewedCount: 2,
+          canUndo: true,
+          correctCount: 2,
+          streakDays: 1,
+          reviewedToday: 2,
+        ),
       ],
     );
 
@@ -269,7 +282,14 @@ void main() {
         await cubit.rateCurrentCard(ReviewRating.good); // retry succeeds
         expect(
           cubit.state,
-          const ReviewCompleted(reviewedCount: 1, canUndo: true),
+          const ReviewCompleted(
+            reviewedCount: 1,
+            canUndo: true,
+            correctCount: 1,
+            againCount: 0,
+            streakDays: 0,
+            reviewedToday: 0,
+          ),
         );
         expect(repository.saveAttempts, 2);
       },
@@ -294,7 +314,14 @@ void main() {
 
         expect(
           cubit.state,
-          const ReviewCompleted(reviewedCount: 1, canUndo: true),
+          const ReviewCompleted(
+            reviewedCount: 1,
+            canUndo: true,
+            correctCount: 1,
+            againCount: 0,
+            streakDays: 1,
+            reviewedToday: 1,
+          ),
         );
         expect((await repository.getAllCards()).single.repetitions, 1);
 
@@ -371,7 +398,14 @@ void main() {
         await cubit.rateCurrentCard(ReviewRating.again);
         expect(
           cubit.state,
-          const ReviewCompleted(reviewedCount: 1, canUndo: true),
+          const ReviewCompleted(
+            reviewedCount: 1,
+            canUndo: true,
+            correctCount: 0,
+            againCount: 3,
+            streakDays: 1,
+            reviewedToday: 3,
+          ),
         );
         expect(
           (await repository.getAllCards()).single.nextReviewAt,
@@ -407,7 +441,14 @@ void main() {
 
         expect(
           cubit.state,
-          const ReviewCompleted(reviewedCount: 1, canUndo: true),
+          const ReviewCompleted(
+            reviewedCount: 1,
+            canUndo: true,
+            correctCount: 0,
+            againCount: 3,
+            streakDays: 1,
+            reviewedToday: 3,
+          ),
         );
         final saved = (await repository.getAllCards()).single;
         expect(saved.lapses, 3);
@@ -440,7 +481,14 @@ void main() {
 
       expect(
         cubit.state,
-        const ReviewCompleted(reviewedCount: 1, canUndo: true),
+        const ReviewCompleted(
+          reviewedCount: 1,
+          canUndo: true,
+          correctCount: 0,
+          againCount: 1,
+          streakDays: 1,
+          reviewedToday: 1,
+        ),
       );
       expect(
         (await repository.getAllCards()).single.nextReviewAt,
@@ -464,7 +512,14 @@ void main() {
 
       expect(
         cubit.state,
-        const ReviewCompleted(reviewedCount: 1, canUndo: true),
+        const ReviewCompleted(
+          reviewedCount: 1,
+          canUndo: true,
+          correctCount: 1,
+          againCount: 0,
+          streakDays: 1,
+          reviewedToday: 1,
+        ),
       );
     });
 
@@ -518,7 +573,14 @@ void main() {
       expect(saved.intervalDays, 1); // "good" on a new card, not "easy" (4).
       expect(
         cubit.state,
-        const ReviewCompleted(reviewedCount: 1, canUndo: true),
+        const ReviewCompleted(
+          reviewedCount: 1,
+          canUndo: true,
+          correctCount: 1,
+          againCount: 0,
+          streakDays: 1,
+          reviewedToday: 1,
+        ),
       );
     });
 
@@ -543,7 +605,14 @@ void main() {
         expect(await cubit.undoLastRating(), isFalse);
         expect(
           cubit.state,
-          const ReviewCompleted(reviewedCount: 1, canUndo: true),
+          const ReviewCompleted(
+            reviewedCount: 1,
+            canUndo: true,
+            correctCount: 1,
+            againCount: 0,
+            streakDays: 1,
+            reviewedToday: 1,
+          ),
         );
 
         repository.failSaves = false;
@@ -600,5 +669,66 @@ void main() {
       expect(cubit.state, isA<ReviewInProgress>());
       await cubit.close();
     });
+  });
+
+  test('undo restores the session counters too', () async {
+    final now = DateTime(2026, 12, 2, 10);
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        for (final id in ['a', 'b', 'c'])
+          Flashcard(id: id, front: id, back: id, nextReviewAt: now),
+      ],
+      clock: () => now,
+    );
+    final cubit = ReviewCubit(
+      repository: repository,
+      scheduler: SpacedRepetitionScheduler(clock: () => now),
+    );
+    addTearDown(cubit.close);
+
+    await cubit.loadDueCards();
+    cubit.revealAnswer();
+    await cubit.rateCurrentCard(ReviewRating.good);
+    cubit.revealAnswer();
+    await cubit.rateCurrentCard(ReviewRating.easy);
+
+    var state = cubit.state as ReviewInProgress;
+    expect((state.combo, state.correctCount), (2, 2));
+
+    await cubit.undoLastRating();
+    state = cubit.state as ReviewInProgress;
+    expect(state.currentIndex, 1);
+    expect(state.isAnswerVisible, isTrue);
+    expect(
+      (state.combo, state.correctCount, state.lastRating),
+      (1, 1, ReviewRating.good),
+    );
+  });
+
+  test('a miss resets the combo', () async {
+    final now = DateTime(2026, 12, 2, 10);
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        for (final id in ['a', 'b', 'c'])
+          Flashcard(id: id, front: id, back: id, nextReviewAt: now),
+      ],
+      clock: () => now,
+    );
+    final cubit = ReviewCubit(
+      repository: repository,
+      scheduler: SpacedRepetitionScheduler(clock: () => now),
+    );
+    addTearDown(cubit.close);
+
+    await cubit.loadDueCards();
+    cubit.revealAnswer();
+    await cubit.rateCurrentCard(ReviewRating.good);
+    cubit.revealAnswer();
+    await cubit.rateCurrentCard(ReviewRating.again);
+
+    final state = cubit.state as ReviewInProgress;
+    expect(state.combo, 0);
+    expect((state.correctCount, state.againCount), (1, 1));
+    expect(state.lastRating, ReviewRating.again);
   });
 }

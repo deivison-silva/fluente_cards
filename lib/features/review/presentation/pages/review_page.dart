@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
+import 'package:fluent_cards/app/widgets/confetti_burst.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_cubit.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_state.dart';
 import 'package:flutter/material.dart';
@@ -47,7 +50,7 @@ class ReviewPage extends StatelessWidget {
                         SnackBar(
                           content: Text(
                             undone
-                                ? 'Última avaliação desfeita.'
+                                ? FunCopy.undone(DateTime.now().millisecond)
                                 : 'Não foi possível desfazer a avaliação.',
                           ),
                           duration: const Duration(seconds: 2),
@@ -69,14 +72,15 @@ class ReviewPage extends StatelessWidget {
                     key: ValueKey('review-loading'),
                     child: CircularProgressIndicator(),
                   ),
-                  ReviewEmpty() => _EmptyView(
+                  ReviewEmpty(:final nextDueAt) => _EmptyView(
                     key: const ValueKey('review-empty'),
+                    nextDueAt: nextDueAt,
                     onRefresh: () =>
                         context.read<ReviewCubit>().refreshDueCards(),
                   ),
-                  ReviewCompleted(:final reviewedCount) => _CompletedView(
+                  ReviewCompleted() => _CompletedView(
                     key: const ValueKey('review-completed'),
-                    reviewedCount: reviewedCount,
+                    state: state,
                     onReload: () => context.read<ReviewCubit>().loadDueCards(),
                   ),
                   ReviewFailure(:final message) => _ErrorView(
@@ -163,55 +167,77 @@ class _ReviewSessionView extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Expanded(
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            transitionBuilder: (child, animation) {
-              final slide = Tween<Offset>(
-                begin: const Offset(0.08, 0),
-                end: Offset.zero,
-              ).animate(animation);
-              final scale = Tween<double>(
-                begin: 0.97,
-                end: 1.0,
-              ).animate(animation);
-              return FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: slide,
-                  child: ScaleTransition(scale: scale, child: child),
-                ),
-              );
-            },
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey(card.id),
-              tween: Tween<double>(end: state.isAnswerVisible ? 1 : 0),
-              duration: const Duration(milliseconds: 420),
-              curve: Curves.easeInOutCubic,
-              builder: (context, value, _) {
-                // Past the halfway point the back face is showing; it is
-                // counter-rotated so its text is not mirrored.
-                final showBack = value > 0.5;
-                return Transform(
-                  alignment: Alignment.center,
-                  transform: Matrix4.identity()
-                    ..setEntry(3, 2, 0.0012)
-                    ..rotateY(math.pi * value),
-                  child: Transform(
-                    alignment: Alignment.center,
-                    transform: Matrix4.rotationY(showBack ? math.pi : 0),
-                    child: _CardFace(
-                      card: card,
-                      showAnswer: showBack,
-                      onTap: state.isAnswerVisible
-                          ? null
-                          : () => _reveal(context),
-                    ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 260),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final slide = Tween<Offset>(
+                      begin: const Offset(0.08, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    final scale = Tween<double>(
+                      begin: 0.97,
+                      end: 1.0,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: slide,
+                        child: ScaleTransition(scale: scale, child: child),
+                      ),
+                    );
+                  },
+                  child: TweenAnimationBuilder<double>(
+                    key: ValueKey(card.id),
+                    tween: Tween<double>(end: state.isAnswerVisible ? 1 : 0),
+                    duration: const Duration(milliseconds: 420),
+                    curve: Curves.easeInOutCubic,
+                    builder: (context, value, _) {
+                      // Past the halfway point the back face is showing; it is
+                      // counter-rotated so its text is not mirrored.
+                      final showBack = value > 0.5;
+                      return Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.0012)
+                          ..rotateY(math.pi * value),
+                        child: Transform(
+                          alignment: Alignment.center,
+                          transform: Matrix4.rotationY(showBack ? math.pi : 0),
+                          child: _CardFace(
+                            card: card,
+                            showAnswer: showBack,
+                            onTap: state.isAnswerVisible
+                                ? null
+                                : () => _reveal(context),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 0,
+                right: 0,
+                child: _CheerBanner(
+                  // One event per card reached; rebuilds (e.g. revealing the
+                  // answer) never replay it.
+                  eventKey: state.currentIndex,
+                  message: FunCopy.sessionCheer(
+                    done: state.currentIndex,
+                    total: state.totalCards,
+                    combo: state.combo,
+                    lastRating: state.lastRating,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         const SizedBox(height: 16),
@@ -287,7 +313,7 @@ class _ReviewSessionView extends StatelessWidget {
   }
 }
 
-class _RatingButton extends StatelessWidget {
+class _RatingButton extends StatefulWidget {
   const _RatingButton({
     required this.label,
     required this.intervalLabel,
@@ -303,34 +329,157 @@ class _RatingButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  State<_RatingButton> createState() => _RatingButtonState();
+}
+
+class _RatingButtonState extends State<_RatingButton> {
+  bool _pressed = false;
+
+  void _setPressed(bool value) {
+    if (_pressed != value) setState(() => _pressed = value);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: background,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onPressed,
+    // A quick squeeze under the finger: the tap feels physical.
+    return AnimatedScale(
+      scale: _pressed ? 0.92 : 1,
+      duration: const Duration(milliseconds: 110),
+      curve: Curves.easeOut,
+      child: Material(
+        color: widget.background,
         borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: foreground,
-                  fontWeight: FontWeight.w700,
+        child: InkWell(
+          onTap: widget.onPressed,
+          onTapDown: (_) => _setPressed(true),
+          onTapUp: (_) => _setPressed(false),
+          onTapCancel: () => _setPressed(false),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: widget.foreground,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                intervalLabel,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: foreground.withValues(alpha: 0.85),
+                const SizedBox(height: 2),
+                Text(
+                  widget.intervalLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: widget.foreground.withValues(alpha: 0.85),
+                  ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Pill that pops in over the card for a moment and fades away by itself.
+/// Plays when [eventKey] changes and [message] is not null.
+class _CheerBanner extends StatefulWidget {
+  const _CheerBanner({required this.eventKey, required this.message});
+
+  final Object eventKey;
+  final String? message;
+
+  @override
+  State<_CheerBanner> createState() => _CheerBannerState();
+}
+
+class _CheerBannerState extends State<_CheerBanner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1900),
+  );
+  String? _shown;
+
+  late final Animation<double> _opacity = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 12),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 70),
+    TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 18),
+  ]).animate(_controller);
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 0.6,
+        end: 1,
+      ).chain(CurveTween(curve: Curves.easeOutBack)),
+      weight: 16,
+    ),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 84),
+  ]).animate(_controller);
+
+  @override
+  void initState() {
+    super.initState();
+    _play();
+  }
+
+  @override
+  void didUpdateWidget(_CheerBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.eventKey != widget.eventKey) _play();
+  }
+
+  void _play() {
+    final message = widget.message;
+    if (message == null) return;
+    _shown = message;
+    _controller.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          if (_shown == null ||
+              _controller.isDismissed ||
+              _controller.isCompleted) {
+            return const SizedBox.shrink();
+          }
+          return Opacity(
+            opacity: _opacity.value,
+            child: Transform.scale(scale: _scale.value, child: child),
+          );
+        },
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.inverseSurface,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: const [
+                BoxShadow(blurRadius: 10, color: Color(0x33000000)),
+              ],
+            ),
+            child: Text(
+              _shown ?? '',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onInverseSurface,
+                fontWeight: FontWeight.w700,
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -339,8 +488,13 @@ class _RatingButton extends StatelessWidget {
 }
 
 class _EmptyView extends StatefulWidget {
-  const _EmptyView({super.key, required this.onRefresh});
+  const _EmptyView({
+    super.key,
+    required this.nextDueAt,
+    required this.onRefresh,
+  });
 
+  final DateTime? nextDueAt;
   final Future<bool> Function() onRefresh;
 
   @override
@@ -349,15 +503,12 @@ class _EmptyView extends StatefulWidget {
 
 class _EmptyViewState extends State<_EmptyView> {
   bool _isChecking = false;
-  bool _checkedWithoutResult = false;
+  int _attempts = 0;
 
   Future<void> _refresh() async {
     if (_isChecking) return;
     HapticFeedback.selectionClick();
-    setState(() {
-      _isChecking = true;
-      _checkedWithoutResult = false;
-    });
+    setState(() => _isChecking = true);
     // The query is instant; the short wait makes the check perceptible.
     final delay = Future<void>.delayed(const Duration(milliseconds: 500));
     final found = await widget.onRefresh();
@@ -365,51 +516,82 @@ class _EmptyViewState extends State<_EmptyView> {
     if (!mounted) return;
     setState(() {
       _isChecking = false;
-      _checkedWithoutResult = !found;
+      if (!found) _attempts++;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final now = DateTime.now();
+    final nextDueAt = widget.nextDueAt;
+    final subtitle = nextDueAt == null
+        ? FunCopy.emptyDeckLine
+        : FunCopy.nextCardLine(formatUntil(nextDueAt, now));
+
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.check_circle_outline, size: 56),
-          const SizedBox(height: 16),
-          const Text(
-            'Nenhum card pendente agora.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _isChecking ? null : _refresh,
-            icon: _isChecking
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
-            label: Text(_isChecking ? 'Verificando…' : 'Atualizar'),
-          ),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            child: _checkedWithoutResult
-                ? Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text(
-                      'Nenhum card novo ainda. Volte mais tarde.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.6, end: 1),
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.elasticOut,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Icon(
+                Icons.check_circle_rounded,
+                size: 64,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              FunCopy.emptyTitle(now.day),
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _isChecking ? null : _refresh,
+              icon: _isChecking
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded),
+              label: Text(_isChecking ? 'Verificando…' : 'Atualizar'),
+            ),
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: _attempts == 0
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      key: ValueKey(_attempts),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(
+                        FunCopy.nothingNew(_attempts - 1),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -418,66 +600,131 @@ class _EmptyViewState extends State<_EmptyView> {
 class _CompletedView extends StatelessWidget {
   const _CompletedView({
     super.key,
-    required this.reviewedCount,
+    required this.state,
     required this.onReload,
   });
 
-  final int reviewedCount;
+  final ReviewCompleted state;
   final VoidCallback onReload;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Center(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0.85, end: 1.0),
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeOutBack,
-        builder: (context, scale, child) =>
-            Transform.scale(scale: scale, child: child),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.emoji_events_rounded,
-                size: 44,
-                color: theme.colorScheme.onPrimaryContainer,
-              ),
+    final goal = context.select<ProfileCubit, int>((c) => c.state.dailyGoal);
+    final seed = state.reviewedToday + state.correctCount;
+
+    return ConfettiBurst(
+      child: Center(
+        child: SingleChildScrollView(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween<double>(begin: 0.85, end: 1.0),
+            duration: const Duration(milliseconds: 420),
+            curve: Curves.easeOutBack,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primaryContainer,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.emoji_events_rounded,
+                    size: 44,
+                    color: theme.colorScheme.onPrimaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  FunCopy.completionTitle(
+                    correct: state.correctCount,
+                    again: state.againCount,
+                    seed: seed,
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  FunCopy.reviewedCards(state.reviewedCount),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _SummaryChip(
+                      icon: Icons.check_rounded,
+                      label: state.correctCount == 1
+                          ? '1 acerto'
+                          : '${state.correctCount} acertos',
+                    ),
+                    if (state.againCount > 0)
+                      _SummaryChip(
+                        icon: Icons.replay_rounded,
+                        label: state.againCount == 1
+                            ? '1 pra reforçar'
+                            : '${state.againCount} pra reforçar',
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  FunCopy.streakLine(state.streakDays),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  FunCopy.goalLine(
+                    reviewedToday: state.reviewedToday,
+                    goal: goal,
+                  ),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                OutlinedButton.icon(
+                  onPressed: onReload,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Verificar novos cards'),
+                ),
+              ],
             ),
-            const SizedBox(height: 20),
-            Text(
-              reviewedCount == 1
-                  ? 'Sessão concluída! 1 card revisado.'
-                  : 'Sessão concluída! $reviewedCount cards revisados.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Bom trabalho mantendo sua consistência diária.',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: onReload,
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Verificar novos cards'),
-            ),
-          ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _SummaryChip extends StatelessWidget {
+  const _SummaryChip({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Chip(
+      avatar: Icon(icon, size: 18),
+      label: Text(label),
+      visualDensity: VisualDensity.compact,
     );
   }
 }
@@ -568,7 +815,7 @@ class _CardFace extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
                       child: Text(
-                        'Toque no card para ver a tradução',
+                        FunCopy.cardHint,
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,

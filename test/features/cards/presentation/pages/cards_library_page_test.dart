@@ -25,7 +25,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Review starts empty.
-      expect(find.text('Nenhum card pendente agora.'), findsOneWidget);
+      expect(
+        find.text('Seu deck está vazio. Cria uns cards na Biblioteca! ✍️'),
+        findsOneWidget,
+      );
 
       // Navigate to Biblioteca.
       await tester.tap(find.text('Biblioteca'));

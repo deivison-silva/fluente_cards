@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/features/notifications/domain/review_notifier.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -48,13 +49,12 @@ class LocalReviewNotifier implements ReviewNotifier {
   @override
   Future<void> schedule({required DateTime at, required int dueCount}) async {
     await _ensureInitialized();
-    final body = dueCount == 1
-        ? '1 card pronto para revisar.'
-        : '$dueCount cards prontos para revisar.';
+    // Varies between reminders, stable for the same one.
+    final seed = at.millisecondsSinceEpoch ~/ Duration.millisecondsPerMinute;
     await _plugin.zonedSchedule(
       id: _notificationId,
-      title: 'Hora de revisar',
-      body: body,
+      title: FunCopy.notificationTitle(seed),
+      body: FunCopy.notificationBody(dueCount, seed),
       // An absolute instant: UTC avoids needing the device's time zone.
       scheduledDate: tz.TZDateTime.from(at, tz.UTC),
       notificationDetails: const NotificationDetails(

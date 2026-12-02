@@ -44,7 +44,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Olá, Deivison'), findsOneWidget);
+    expect(find.textContaining(', Deivison! 👋'), findsOneWidget);
   });
 
   testWidgets('theme choice is applied to the app', (tester) async {

@@ -1,3 +1,4 @@
+import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
@@ -52,7 +53,15 @@ void main() {
     await tester.tap(find.text('Bom'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Sessão concluída! 1 card revisado.'), findsOneWidget);
+    // No miss: a "perfect" title, the summary and the new streak.
+    expect(find.text('1 card revisado'), findsOneWidget);
+    expect(find.text('1 acerto'), findsOneWidget);
+    expect(find.text('Perfeito! Nem suou 😎'), findsOneWidget);
+    expect(
+      find.text('Sequência começou! Volta amanhã pra manter 🔥'),
+      findsOneWidget,
+    );
+    expect(find.text('Faltam 19 cards pra meta de hoje 👀'), findsOneWidget);
   });
 
   testWidgets(
@@ -132,5 +141,86 @@ void main() {
     );
     // The card stays on screen instead of being replaced by an error view.
     expect(find.text('Follow through'), findsOneWidget);
+  });
+
+  testWidgets('a miss shows an encouraging cheer on the next card', (
+    tester,
+  ) async {
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        for (final id in ['1', '2'])
+          Flashcard(
+            id: id,
+            front: 'Front $id',
+            back: 'Back $id',
+            nextReviewAt: fixedNow,
+          ),
+      ],
+      clock: () => fixedNow,
+    );
+    await tester.pumpWidget(
+      FluentCardsApp(repository: repository, initialTabIndex: 1),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Mostrar resposta'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Errei'));
+    await tester.pump(const Duration(milliseconds: 400));
+
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Text &&
+            const [
+              'Errar faz parte, bora! 💪',
+              'Relaxa, esse volta já já 😉',
+              'Tá aprendendo, é assim mesmo!',
+              'Anotado! Na próxima vai 🎯',
+            ].contains(w.data),
+      ),
+      findsOneWidget,
+    );
+
+    // It fades away by itself.
+    await tester.pumpAndSettle();
+    expect(find.text('Errar faz parte, bora! 💪'), findsNothing);
+    expect(find.text('Relaxa, esse volta já já 😉'), findsNothing);
+    expect(find.text('Tá aprendendo, é assim mesmo!'), findsNothing);
+    expect(find.text('Anotado! Na próxima vai 🎯'), findsNothing);
+  });
+
+  testWidgets('empty review tells when the next card is ready', (tester) async {
+    final now = DateTime.now();
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        Flashcard(
+          id: '1',
+          front: 'Later',
+          back: 'Depois',
+          nextReviewAt: now.add(const Duration(minutes: 30)),
+        ),
+      ],
+      clock: () => now,
+    );
+    await tester.pumpWidget(
+      FluentCardsApp(repository: repository, initialTabIndex: 1),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('O próximo card fica pronto em '),
+      findsOneWidget,
+    );
+
+    // Each fruitless refresh answers with a different line.
+    await tester.tap(find.text('Atualizar'));
+    await tester.pumpAndSettle();
+    final first = FunCopy.nothingNew(0);
+    expect(find.text(first), findsOneWidget);
+    await tester.tap(find.text('Atualizar'));
+    await tester.pumpAndSettle();
+    expect(find.text(first), findsNothing);
+    expect(find.text(FunCopy.nothingNew(1)), findsOneWidget);
   });
 }

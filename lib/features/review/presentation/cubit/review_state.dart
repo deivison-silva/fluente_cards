@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
+import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 
 sealed class ReviewState extends Equatable {
   const ReviewState();
@@ -13,7 +14,13 @@ final class ReviewLoading extends ReviewState {
 }
 
 final class ReviewEmpty extends ReviewState {
-  const ReviewEmpty();
+  const ReviewEmpty({this.nextDueAt});
+
+  /// When the next card becomes due; `null` when the deck is empty.
+  final DateTime? nextDueAt;
+
+  @override
+  List<Object?> get props => [nextDueAt];
 }
 
 final class ReviewInProgress extends ReviewState {
@@ -23,6 +30,10 @@ final class ReviewInProgress extends ReviewState {
     required this.isAnswerVisible,
     this.canUndo = false,
     this.errorMessage,
+    this.lastRating,
+    this.combo = 0,
+    this.correctCount = 0,
+    this.againCount = 0,
   });
 
   final List<Flashcard> queue;
@@ -34,6 +45,14 @@ final class ReviewInProgress extends ReviewState {
   /// previous rating failed; the session is kept so it can be retried.
   final String? errorMessage;
 
+  /// Rating given to the previous card in this session, if any.
+  final ReviewRating? lastRating;
+
+  /// Consecutive "good"/"easy" ratings in this session.
+  final int combo;
+  final int correctCount;
+  final int againCount;
+
   Flashcard get currentCard => queue[currentIndex];
   int get totalCards => queue.length;
   int get reviewedCount => currentIndex;
@@ -44,6 +63,10 @@ final class ReviewInProgress extends ReviewState {
     bool? isAnswerVisible,
     bool? canUndo,
     String? errorMessage,
+    ReviewRating? lastRating,
+    int? combo,
+    int? correctCount,
+    int? againCount,
   }) {
     return ReviewInProgress(
       queue: queue ?? this.queue,
@@ -51,6 +74,10 @@ final class ReviewInProgress extends ReviewState {
       isAnswerVisible: isAnswerVisible ?? this.isAnswerVisible,
       canUndo: canUndo ?? this.canUndo,
       errorMessage: errorMessage,
+      lastRating: lastRating ?? this.lastRating,
+      combo: combo ?? this.combo,
+      correctCount: correctCount ?? this.correctCount,
+      againCount: againCount ?? this.againCount,
     );
   }
 
@@ -61,17 +88,43 @@ final class ReviewInProgress extends ReviewState {
     isAnswerVisible,
     canUndo,
     errorMessage,
+    lastRating,
+    combo,
+    correctCount,
+    againCount,
   ];
 }
 
 final class ReviewCompleted extends ReviewState {
-  const ReviewCompleted({required this.reviewedCount, this.canUndo = false});
+  const ReviewCompleted({
+    required this.reviewedCount,
+    this.canUndo = false,
+    this.correctCount = 0,
+    this.againCount = 0,
+    this.streakDays = 0,
+    this.reviewedToday = 0,
+  });
 
+  /// Distinct cards reviewed in the session.
   final int reviewedCount;
   final bool canUndo;
 
+  /// Ratings given in the session (a card rated "again" and then "good"
+  /// counts once in each).
+  final int correctCount;
+  final int againCount;
+  final int streakDays;
+  final int reviewedToday;
+
   @override
-  List<Object?> get props => [reviewedCount, canUndo];
+  List<Object?> get props => [
+    reviewedCount,
+    canUndo,
+    correctCount,
+    againCount,
+    streakDays,
+    reviewedToday,
+  ];
 }
 
 final class ReviewFailure extends ReviewState {
