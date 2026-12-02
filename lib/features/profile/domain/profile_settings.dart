@@ -1,0 +1,109 @@
+import 'package:equatable/equatable.dart';
+import 'package:flutter/material.dart';
+
+/// How reminders are triggered.
+enum ReminderMode {
+  /// Notify when the next card becomes due.
+  immediate,
+
+  /// One reminder per day, at a fixed time.
+  daily,
+}
+
+/// Accent colors the user can pick; index 0 is the original brand color.
+const List<Color> accentPalette = [
+  Color(0xFF0F766E),
+  Color(0xFF2563EB),
+  Color(0xFF7C3AED),
+  Color(0xFFDB2777),
+  Color(0xFFEA580C),
+  Color(0xFF4D7C0F),
+];
+
+/// Personal preferences kept on the device (no account involved).
+class ProfileSettings extends Equatable {
+  const ProfileSettings({
+    this.displayName = '',
+    this.themeMode = ThemeMode.system,
+    this.accentIndex = 0,
+    this.dailyGoal = defaultDailyGoal,
+    this.notificationsEnabled = false,
+    this.reminderMode = ReminderMode.immediate,
+    this.dailyReminderMinutes = 19 * 60,
+    this.quietHoursEnabled = false,
+    this.quietStartMinutes = 22 * 60,
+    this.quietEndMinutes = 8 * 60,
+  });
+
+  static const int defaultDailyGoal = 20;
+  static const int minDailyGoal = 5;
+  static const int maxDailyGoal = 100;
+
+  final String displayName;
+  final ThemeMode themeMode;
+  final int accentIndex;
+  final int dailyGoal;
+  final bool notificationsEnabled;
+  final ReminderMode reminderMode;
+
+  /// Minutes since local midnight.
+  final int dailyReminderMinutes;
+  final bool quietHoursEnabled;
+  final int quietStartMinutes;
+  final int quietEndMinutes;
+
+  Color get accentColor => accentPalette[accentIndex % accentPalette.length];
+
+  /// One or two letters for the avatar; empty when no name is set.
+  String get initials {
+    final parts = displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '';
+    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
+  }
+
+  ProfileSettings copyWith({
+    String? displayName,
+    ThemeMode? themeMode,
+    int? accentIndex,
+    int? dailyGoal,
+    bool? notificationsEnabled,
+    ReminderMode? reminderMode,
+    int? dailyReminderMinutes,
+    bool? quietHoursEnabled,
+    int? quietStartMinutes,
+    int? quietEndMinutes,
+  }) {
+    return ProfileSettings(
+      displayName: displayName ?? this.displayName,
+      themeMode: themeMode ?? this.themeMode,
+      accentIndex: accentIndex ?? this.accentIndex,
+      dailyGoal: dailyGoal ?? this.dailyGoal,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      reminderMode: reminderMode ?? this.reminderMode,
+      dailyReminderMinutes: dailyReminderMinutes ?? this.dailyReminderMinutes,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietStartMinutes: quietStartMinutes ?? this.quietStartMinutes,
+      quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    displayName,
+    themeMode,
+    accentIndex,
+    dailyGoal,
+    notificationsEnabled,
+    reminderMode,
+    dailyReminderMinutes,
+    quietHoursEnabled,
+    quietStartMinutes,
+    quietEndMinutes,
+  ];
+}

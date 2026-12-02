@@ -1,0 +1,128 @@
+import 'package:fluent_cards/app/app_shell.dart';
+import 'package:fluent_cards/app/theme/app_theme.dart';
+import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
+import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
+import 'package:fluent_cards/features/notifications/data/reminding_flashcard_repository.dart';
+import 'package:fluent_cards/features/notifications/domain/reminder_scheduler.dart';
+import 'package:fluent_cards/features/notifications/domain/review_notifier.dart';
+import 'package:fluent_cards/features/profile/data/in_memory_profile_store.dart';
+import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
+import 'package:fluent_cards/features/profile/domain/profile_store.dart';
+import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:fluent_cards/features/review/presentation/cubit/review_cubit.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+class FluentCardsApp extends StatefulWidget {
+  const FluentCardsApp({
+    super.key,
+    this.repository,
+    this.clock,
+    this.initialTabIndex = 0,
+    this.profileStore,
+    this.initialProfile = const ProfileSettings(),
+    this.notifier = const NoopReviewNotifier(),
+  });
+
+  final FlashcardRepository? repository;
+  final DateTime Function()? clock;
+  final int initialTabIndex;
+
+  /// Where preferences are persisted; in memory when omitted (tests).
+  final ProfileStore? profileStore;
+
+  /// Settings already loaded from [profileStore], so the first frame uses the
+  /// saved theme.
+  final ProfileSettings initialProfile;
+  final ReviewNotifier notifier;
+
+  @override
+  State<FluentCardsApp> createState() => _FluentCardsAppState();
+}
+
+class _FluentCardsAppState extends State<FluentCardsApp> {
+  late final FlashcardRepository _repository;
+  late final ReminderScheduler _scheduler;
+  late final ProfileCubit _profileCubit;
+
+  @override
+  void initState() {
+    super.initState();
+    final baseRepository =
+        widget.repository ?? InMemoryFlashcardRepository(clock: widget.clock);
+    _scheduler = ReminderScheduler(
+      repository: baseRepository,
+      notifier: widget.notifier,
+      settings: widget.initialProfile,
+      clock: widget.clock,
+    );
+    _repository = RemindingFlashcardRepository(baseRepository, _scheduler);
+    _profileCubit = ProfileCubit(
+      store: widget.profileStore ?? InMemoryProfileStore(widget.initialProfile),
+      scheduler: _scheduler,
+      notifier: widget.notifier,
+      initial: widget.initialProfile,
+    );
+    // Cards may have become due while the app was closed, and a reboot can
+    // have dropped the pending alarm.
+    _scheduler.reschedule();
+  }
+
+  @override
+  void dispose() {
+    _profileCubit.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clock = widget.clock;
+
+    return MultiRepositoryProvider(
+      providers: [
+        RepositoryProvider<FlashcardRepository>.value(value: _repository),
+        RepositoryProvider<ReminderScheduler>.value(value: _scheduler),
+      ],
+      child: BlocProvider<ProfileCubit>.value(
+        value: _profileCubit,
+        child: BlocBuilder<ProfileCubit, ProfileSettings>(
+          builder: (context, profile) => MaterialApp(
+            title: 'Fluent Cards',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(seed: profile.accentColor),
+            darkTheme: AppTheme.dark(seed: profile.accentColor),
+            themeMode: profile.themeMode,
+            home: MultiBlocProvider(
+              providers: [
+                BlocProvider(
+                  create: (context) => HomeCubit(
+                    repository: context.read<FlashcardRepository>(),
+                    clock: clock,
+                  )..loadSummary(),
+                ),
+                BlocProvider(
+                  create: (context) => ReviewCubit(
+                    repository: context.read<FlashcardRepository>(),
+                    scheduler: SpacedRepetitionScheduler(
+                      clock: clock ?? DateTime.now,
+                    ),
+                  )..loadDueCards(),
+                ),
+                BlocProvider(
+                  create: (context) => CardsLibraryCubit(
+                    repository: context.read<FlashcardRepository>(),
+                    clock: clock,
+                  )..loadCards(),
+                ),
+              ],
+              child: AppShell(initialIndex: widget.initialTabIndex),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

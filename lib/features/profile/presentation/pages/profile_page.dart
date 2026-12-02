@@ -1,0 +1,561 @@
+import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/presentation/widgets/deck_backup_actions.dart';
+import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
+import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
+import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
+import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Perfil'), centerTitle: false),
+      body: SafeArea(
+        child: BlocBuilder<ProfileCubit, ProfileSettings>(
+          builder: (context, settings) {
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              children: [
+                _ProfileHeader(settings: settings),
+                const SizedBox(height: 16),
+                _Section(
+                  title: 'Metas',
+                  children: [_DailyGoalTile(settings: settings)],
+                ),
+                _Section(
+                  title: 'Aparência',
+                  children: [_AppearanceTile(settings: settings)],
+                ),
+                _Section(
+                  title: 'Notificações',
+                  children: [_NotificationsTile(settings: settings)],
+                ),
+                const _Section(title: 'Dados', children: [_BackupTile()]),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 8),
+            child: Text(
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: children),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileAvatar extends StatelessWidget {
+  const ProfileAvatar({super.key, required this.settings, this.radius = 32});
+
+  final ProfileSettings settings;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = settings.accentColor;
+    final initials = settings.initials;
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: color,
+      foregroundColor:
+          ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+          ? Colors.white
+          : Colors.black,
+      child: initials.isEmpty
+          ? Icon(Icons.person_rounded, size: radius)
+          : Text(
+              initials,
+              style: TextStyle(
+                fontSize: radius * 0.75,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+    );
+  }
+}
+
+class _ProfileHeader extends StatefulWidget {
+  const _ProfileHeader({required this.settings});
+
+  final ProfileSettings settings;
+
+  @override
+  State<_ProfileHeader> createState() => _ProfileHeaderState();
+}
+
+class _ProfileHeaderState extends State<_ProfileHeader> {
+  int? _reviewCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadReviewCount();
+  }
+
+  Future<void> _loadReviewCount() async {
+    try {
+      final timestamps = await context
+          .read<FlashcardRepository>()
+          .getReviewTimestamps();
+      if (mounted) setState(() => _reviewCount = timestamps.length);
+    } catch (_) {
+      // The total is decorative; leave it as a dash.
+    }
+  }
+
+  Future<void> _editName() async {
+    final cubit = context.read<ProfileCubit>();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _NameDialog(initial: widget.settings.displayName),
+    );
+    if (name != null) await cubit.setDisplayName(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final settings = widget.settings;
+    final home = context.watch<HomeCubit>().state;
+    final streak = home is HomeLoaded ? '${home.currentStreakDays}d' : '–';
+    final cards = home is HomeLoaded ? '${home.totalCount}' : '–';
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                ProfileAvatar(settings: settings),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Text(
+                    settings.displayName.isEmpty
+                        ? 'Seu nome'
+                        : settings.displayName,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: settings.displayName.isEmpty
+                          ? theme.colorScheme.onSurfaceVariant
+                          : null,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Editar nome',
+                  onPressed: _editName,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                _MiniStat(label: 'Sequência', value: streak),
+                _MiniStat(label: 'Cards', value: cards),
+                _MiniStat(
+                  label: 'Revisões',
+                  value: _reviewCount?.toString() ?? '–',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Expanded(
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            label,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Owns its controller so it is disposed only after the dialog's exit
+/// animation (same reason as the import dialog).
+class _NameDialog extends StatefulWidget {
+  const _NameDialog({required this.initial});
+
+  final String initial;
+
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Seu nome'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        maxLength: 30,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(hintText: 'Como quer ser chamado?'),
+        onSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text),
+          child: const Text('Salvar'),
+        ),
+      ],
+    );
+  }
+}
+
+class _DailyGoalTile extends StatelessWidget {
+  const _DailyGoalTile({required this.settings});
+
+  final ProfileSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Meta diária: ${settings.dailyGoal} cards'),
+          Slider(
+            value: settings.dailyGoal.toDouble(),
+            min: ProfileSettings.minDailyGoal.toDouble(),
+            max: ProfileSettings.maxDailyGoal.toDouble(),
+            divisions:
+                (ProfileSettings.maxDailyGoal - ProfileSettings.minDailyGoal) ~/
+                5,
+            label: '${settings.dailyGoal}',
+            onChanged: (value) =>
+                context.read<ProfileCubit>().setDailyGoal(value.round()),
+          ),
+          Text(
+            'Aparece como progresso na tela Início.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AppearanceTile extends StatelessWidget {
+  const _AppearanceTile({required this.settings});
+
+  final ProfileSettings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<ProfileCubit>();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Tema'),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Claro')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Escuro')),
+              ],
+              selected: {settings.themeMode},
+              onSelectionChanged: (value) => cubit.setThemeMode(value.first),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text('Cor de destaque'),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              for (var i = 0; i < accentPalette.length; i++)
+                Semantics(
+                  button: true,
+                  selected: i == settings.accentIndex,
+                  label: 'Cor ${i + 1}',
+                  child: InkResponse(
+                    onTap: () => cubit.setAccent(i),
+                    radius: 28,
+                    child: CircleAvatar(
+                      radius: 18,
+                      backgroundColor: accentPalette[i],
+                      child: i == settings.accentIndex
+                          ? const Icon(
+                              Icons.check_rounded,
+                              color: Colors.white,
+                              size: 20,
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String formatMinutes(int minutes) =>
+    '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
+    '${(minutes % 60).toString().padLeft(2, '0')}';
+
+class _NotificationsTile extends StatelessWidget {
+  const _NotificationsTile({required this.settings});
+
+  final ProfileSettings settings;
+
+  Future<void> _toggle(BuildContext context, bool enabled) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final granted = await context.read<ProfileCubit>().setNotificationsEnabled(
+      enabled,
+    );
+    if (!granted) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: const Text(
+            'Permissão de notificações negada. Ative nas configurações do sistema.',
+          ),
+          action: SnackBarAction(
+            label: 'Abrir',
+            onPressed: () =>
+                context.read<ProfileCubit>().openNotificationSettings(),
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<int?> _pickTime(BuildContext context, int initialMinutes) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: initialMinutes ~/ 60,
+        minute: initialMinutes % 60,
+      ),
+    );
+    return picked == null ? null : picked.hour * 60 + picked.minute;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<ProfileCubit>();
+    final theme = Theme.of(context);
+
+    return Column(
+      children: [
+        SwitchListTile(
+          title: const Text('Lembretes de revisão'),
+          subtitle: const Text('Aviso local, sem internet nem conta.'),
+          value: settings.notificationsEnabled,
+          onChanged: (value) => _toggle(context, value),
+        ),
+        if (settings.notificationsEnabled) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<ReminderMode>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(
+                    value: ReminderMode.immediate,
+                    label: Text('Assim que houver'),
+                  ),
+                  ButtonSegment(
+                    value: ReminderMode.daily,
+                    label: Text('Uma vez por dia'),
+                  ),
+                ],
+                selected: {settings.reminderMode},
+                onSelectionChanged: (value) =>
+                    cubit.setReminderMode(value.first),
+              ),
+            ),
+          ),
+          if (settings.reminderMode == ReminderMode.daily)
+            ListTile(
+              title: const Text('Horário do lembrete'),
+              trailing: Text(
+                formatMinutes(settings.dailyReminderMinutes),
+                style: theme.textTheme.titleMedium,
+              ),
+              onTap: () async {
+                final minutes = await _pickTime(
+                  context,
+                  settings.dailyReminderMinutes,
+                );
+                if (minutes != null) {
+                  await cubit.setDailyReminderMinutes(minutes);
+                }
+              },
+            ),
+          SwitchListTile(
+            title: const Text('Horário de silêncio'),
+            subtitle: const Text('Adia avisos que cairiam nesse período.'),
+            value: settings.quietHoursEnabled,
+            onChanged: cubit.setQuietHoursEnabled,
+          ),
+          if (settings.quietHoursEnabled) ...[
+            ListTile(
+              title: const Text('Começa às'),
+              trailing: Text(
+                formatMinutes(settings.quietStartMinutes),
+                style: theme.textTheme.titleMedium,
+              ),
+              onTap: () async {
+                final minutes = await _pickTime(
+                  context,
+                  settings.quietStartMinutes,
+                );
+                if (minutes != null) {
+                  await cubit.setQuietHours(startMinutes: minutes);
+                }
+              },
+            ),
+            ListTile(
+              title: const Text('Termina às'),
+              trailing: Text(
+                formatMinutes(settings.quietEndMinutes),
+                style: theme.textTheme.titleMedium,
+              ),
+              onTap: () async {
+                final minutes = await _pickTime(
+                  context,
+                  settings.quietEndMinutes,
+                );
+                if (minutes != null) {
+                  await cubit.setQuietHours(endMinutes: minutes);
+                }
+              },
+            ),
+          ],
+        ],
+        ListTile(
+          leading: const Icon(Icons.notifications_outlined),
+          title: const Text('Notificações do sistema'),
+          subtitle: const Text('Permissão, som e importância.'),
+          onTap: cubit.openNotificationSettings,
+        ),
+        ListTile(
+          leading: const Icon(Icons.battery_saver_outlined),
+          title: const Text('Otimização de bateria'),
+          subtitle: const Text(
+            'Se os avisos atrasarem ou não chegarem, libere o app aqui.',
+          ),
+          onTap: cubit.openBatterySettings,
+        ),
+      ],
+    );
+  }
+}
+
+class _BackupTile extends StatelessWidget {
+  const _BackupTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        ListTile(
+          leading: const Icon(Icons.upload_outlined),
+          title: const Text('Exportar backup (JSON)'),
+          subtitle: const Text(
+            'Copia o deck e o histórico para a área de transferência.',
+          ),
+          onTap: () => exportDeckToClipboard(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.download_outlined),
+          title: const Text('Importar backup (JSON)'),
+          onTap: () => importDeckFromDialog(context),
+        ),
+      ],
+    );
+  }
+}

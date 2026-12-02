@@ -1,0 +1,17 @@
+# Release signing for the Fluent Cards APK.
+#
+# 1. Generate the keystore OUTSIDE the project (interactive, asks for passwords):
+#      mkdir -p ~/keys
+#      keytool -genkeypair -v -keystore ~/keys/fluent_cards-release.jks \
+#        -storetype PKCS12 -keyalg RSA -keysize 2048 -validity 10000 \
+#        -alias fluent_cards
+# 2. Copy this file to android/key.properties (ignored by git) and fill it in.
+#    PKCS12 keystores use one password: storePassword and keyPassword are equal.
+# 3. Back up the .jks file and the password somewhere safe (password manager,
+#    cloud drive). Without them no future build can update the installed app,
+#    and uninstalling it erases the on-device deck.
+storePassword=
+keyPassword=
+keyAlias=fluent_cards
+# Absolute path (Gradle does not expand ~).
+storeFile=/home/YOUR_USER/keys/fluent_cards-release.jks
