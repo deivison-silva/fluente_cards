@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/app/widgets/confetti_burst.dart';
+import 'package:fluent_cards/app/widgets/live_clock.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
@@ -523,8 +524,28 @@ class _EmptyViewState extends State<_EmptyView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final now = DateTime.now();
     final nextDueAt = widget.nextDueAt;
+
+    // Counts down "em X min" and, when the next card is due, loads it on
+    // its own: no need to tap "Atualizar".
+    return LiveClock(
+      dueAt: nextDueAt,
+      onDue: _autoRefresh,
+      builder: (context, now) => _buildContent(context, theme, now, nextDueAt),
+    );
+  }
+
+  Future<void> _autoRefresh() async {
+    if (_isChecking) return;
+    await widget.onRefresh();
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    ThemeData theme,
+    DateTime now,
+    DateTime? nextDueAt,
+  ) {
     final subtitle = nextDueAt == null
         ? FunCopy.emptyDeckLine
         : FunCopy.nextCardLine(formatUntil(nextDueAt, now));

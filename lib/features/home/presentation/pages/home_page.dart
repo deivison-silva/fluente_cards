@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/copy/fun_copy.dart';
+import 'package:fluent_cards/app/widgets/live_clock.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
@@ -94,90 +95,96 @@ class _HomeLoadedView extends StatelessWidget {
 
     final profile = context.watch<ProfileCubit>().state;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      children: [
-        if (profile.displayName.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.only(left: 4, bottom: 12),
-            child: Text(
-              FunCopy.greeting(profile.displayName, DateTime.now()),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-        _DailyHeroCard(
-          state: state,
-          nextReviewLabel: state.nextScheduledReviewAt == null
-              ? null
-              : formatUntil(state.nextScheduledReviewAt!, DateTime.now()),
-          onStartReview: onStartReview,
-          onOpenLibrary: onOpenLibrary,
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _StatCard(
-                label: 'Sequência',
-                value: '${state.currentStreakDays}d',
-                icon: Icons.local_fire_department_outlined,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StatCard(
-                label: 'Hoje',
-                value: '${state.reviewedTodayCount}',
-                icon: Icons.bolt_outlined,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _StatCard(
-                label: 'No deck',
-                value: '${state.totalCount}',
-                icon: Icons.style_outlined,
+    // Keeps "Próxima rodada em X" and the greeting current, and reloads the
+    // summary as soon as the next card becomes due.
+    return LiveClock(
+      dueAt: state.nextScheduledReviewAt,
+      onDue: () => context.read<HomeCubit>().loadSummary(),
+      builder: (context, now) => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+        children: [
+          if (profile.displayName.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 12),
+              child: Text(
+                FunCopy.greeting(profile.displayName, now),
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        _DailyGoalCard(
-          reviewed: state.reviewedTodayCount,
-          goal: profile.dailyGoal,
-        ),
-        if (state.dueByTag.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          Text(
-            'Pendentes por tag',
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+          _DailyHeroCard(
+            state: state,
+            nextReviewLabel: state.nextScheduledReviewAt == null
+                ? null
+                : formatUntil(state.nextScheduledReviewAt!, now),
+            onStartReview: onStartReview,
+            onOpenLibrary: onOpenLibrary,
           ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 12),
+          Row(
             children: [
-              for (final entry in state.dueByTag.entries)
-                Chip(
-                  label: Text('${entry.key} (${entry.value})'),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              Expanded(
+                child: _StatCard(
+                  label: 'Sequência',
+                  value: '${state.currentStreakDays}d',
+                  icon: Icons.local_fire_department_outlined,
                 ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatCard(
+                  label: 'Hoje',
+                  value: '${state.reviewedTodayCount}',
+                  icon: Icons.bolt_outlined,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatCard(
+                  label: 'No deck',
+                  value: '${state.totalCount}',
+                  icon: Icons.style_outlined,
+                ),
+              ),
             ],
           ),
+          const SizedBox(height: 12),
+          _DailyGoalCard(
+            reviewed: state.reviewedTodayCount,
+            goal: profile.dailyGoal,
+          ),
+          if (state.dueByTag.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text(
+              'Pendentes por tag',
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final entry in state.dueByTag.entries)
+                  Chip(
+                    label: Text('${entry.key} (${entry.value})'),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: onOpenLibrary,
+            icon: const Icon(Icons.library_books_outlined),
+            label: const Text('Gerenciar biblioteca'),
+          ),
         ],
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: onOpenLibrary,
-          icon: const Icon(Icons.library_books_outlined),
-          label: const Text('Gerenciar biblioteca'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -308,7 +315,7 @@ class _DailyHeroCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                FunCopy.allDoneHome(nextReviewLabel),
+                FunCopy.allDoneHome(nextReviewLabel, DateTime.now().day),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSecondaryContainer,
                 ),

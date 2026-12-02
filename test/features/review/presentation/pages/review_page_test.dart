@@ -170,24 +170,19 @@ void main() {
 
     expect(
       find.byWidgetPredicate(
-        (w) =>
-            w is Text &&
-            const [
-              'Errar faz parte, bora! 💪',
-              'Relaxa, esse volta já já 😉',
-              'Tá aprendendo, é assim mesmo!',
-              'Anotado! Na próxima vai 🎯',
-            ].contains(w.data),
+        (w) => w is Text && FunCopy.missCheers.contains(w.data),
       ),
       findsOneWidget,
     );
 
     // It fades away by itself.
     await tester.pumpAndSettle();
-    expect(find.text('Errar faz parte, bora! 💪'), findsNothing);
-    expect(find.text('Relaxa, esse volta já já 😉'), findsNothing);
-    expect(find.text('Tá aprendendo, é assim mesmo!'), findsNothing);
-    expect(find.text('Anotado! Na próxima vai 🎯'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && FunCopy.missCheers.contains(w.data),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('empty review tells when the next card is ready', (tester) async {
@@ -222,5 +217,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(first), findsNothing);
     expect(find.text(FunCopy.nothingNew(1)), findsOneWidget);
+  });
+
+  testWidgets('empty review loads the next card by itself when it is due', (
+    tester,
+  ) async {
+    final start = DateTime.now();
+    var repoNow = start;
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        Flashcard(
+          id: '1',
+          front: 'Soon',
+          back: 'Logo',
+          nextReviewAt: start.add(const Duration(seconds: 30)),
+        ),
+      ],
+      clock: () => repoNow,
+    );
+    await tester.pumpWidget(
+      FluentCardsApp(repository: repository, initialTabIndex: 1),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('O próximo card fica pronto em instantes.'),
+      findsOneWidget,
+    );
+
+    // Time passes with the screen open: no tap needed.
+    repoNow = start.add(const Duration(minutes: 1));
+    await tester.pump(const Duration(seconds: 32));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Soon'), findsOneWidget);
+    expect(find.text('Mostrar resposta'), findsOneWidget);
   });
 }

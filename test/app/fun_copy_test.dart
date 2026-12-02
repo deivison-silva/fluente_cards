@@ -48,11 +48,7 @@ void main() {
   });
 
   test('completion title depends on accuracy', () {
-    const perfect = [
-      'Gabaritou! 🏆',
-      'Zero erros, que isso! 🎯',
-      'Perfeito! Nem suou 😎',
-    ];
+    const perfect = FunCopy.perfectTitles;
     expect(
       perfect,
       contains(FunCopy.completionTitle(correct: 5, again: 0, seed: 1)),
@@ -65,7 +61,7 @@ void main() {
 
   test('streak milestones and goal line', () {
     expect(FunCopy.streakLine(7), contains('semana'));
-    expect(FunCopy.streakLine(4), '🔥 4 dias seguidos');
+    expect(FunCopy.streakLine(4), allOf(startsWith('🔥'), contains('4 dias')));
     expect(FunCopy.goalLine(reviewedToday: 20, goal: 20), contains('batida'));
     expect(
       FunCopy.goalLine(reviewedToday: 19, goal: 20),
@@ -105,6 +101,32 @@ void main() {
     expect(
       FunCopy.notificationBody(4, 0),
       isNot(FunCopy.notificationBody(4, 1)),
+    );
+  });
+
+  test('every situation has a broad repertoire', () {
+    expect(FunCopy.missCheers.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.comboCheers(5).length, greaterThanOrEqualTo(6));
+    expect(FunCopy.lastCardCheers.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.halfwayCheers.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.perfectTitles.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.goodTitles.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.effortTitles.length, greaterThanOrEqualTo(6));
+    expect(FunCopy.nothingNewLines.length, greaterThanOrEqualTo(6));
+    expect(
+      {for (var i = 0; i < 20; i++) FunCopy.emptyTitle(i)}.length,
+      greaterThanOrEqualTo(6),
+    );
+    expect(
+      {for (var i = 0; i < 20; i++) FunCopy.notificationTitle(i)}.length,
+      greaterThanOrEqualTo(6),
+    );
+  });
+
+  test('late-night greeting', () {
+    expect(
+      FunCopy.greeting('Ana', DateTime(2026, 1, 1, 2)),
+      'Boa madrugada, Ana! 👋',
     );
   });
 }
