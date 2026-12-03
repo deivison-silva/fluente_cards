@@ -113,4 +113,75 @@ void main() {
       expect(plan.dueCount, 1);
     });
   });
+
+  group('daily goal', () {
+    const goal5 = ProfileSettings(notificationsEnabled: true, dailyGoal: 5);
+    final manyDue = [for (var i = 0; i < 30; i++) now];
+
+    test('the count is capped at what is left of today\'s goal', () {
+      final soon = now.add(const Duration(minutes: 10));
+      final plan = planReminder(
+        dueTimes: [...manyDue, soon],
+        now: now,
+        settings: goal5,
+        reviewedToday: 2,
+      )!;
+      expect(plan.at, soon);
+      expect(plan.dueCount, 3);
+    });
+
+    test('a reminder on another day counts a full goal', () {
+      final plan = planReminder(
+        dueTimes: manyDue,
+        now: now,
+        settings: goal5.copyWith(reminderMode: ReminderMode.daily),
+      )!;
+      expect(plan.at, DateTime(2026, 12, 2, 19));
+      expect(plan.dueCount, 5);
+
+      final late = DateTime(2026, 12, 2, 20);
+      final next = planReminder(
+        dueTimes: manyDue,
+        now: late,
+        settings: goal5.copyWith(reminderMode: ReminderMode.daily),
+      )!;
+      expect(next.at, DateTime(2026, 12, 3, 19));
+      expect(next.dueCount, 5);
+    });
+
+    test('goal met, immediate: nothing more today, then in the morning', () {
+      final plan = planReminder(
+        dueTimes: [...manyDue, now.add(const Duration(hours: 2))],
+        now: now,
+        settings: goal5,
+        reviewedToday: 5,
+      )!;
+      // quietEndMinutes defaults to 08:00, even with quiet hours off.
+      expect(plan.at, DateTime(2026, 12, 3, 8));
+      expect(plan.dueCount, 5);
+    });
+
+    test('goal met, immediate: a card due later tomorrow waits for it', () {
+      final later = DateTime(2026, 12, 3, 15);
+      final plan = planReminder(
+        dueTimes: [later],
+        now: now,
+        settings: goal5,
+        reviewedToday: 5,
+      )!;
+      expect(plan.at, later);
+      expect(plan.dueCount, 1);
+    });
+
+    test('goal met, daily: skips today\'s reminder time', () {
+      final plan = planReminder(
+        dueTimes: manyDue,
+        now: now,
+        settings: goal5.copyWith(reminderMode: ReminderMode.daily),
+        reviewedToday: 7,
+      )!;
+      expect(plan.at, DateTime(2026, 12, 3, 19));
+      expect(plan.dueCount, 5);
+    });
+  });
 }

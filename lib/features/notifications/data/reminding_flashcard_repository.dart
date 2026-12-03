@@ -41,19 +41,27 @@ class RemindingFlashcardRepository implements FlashcardRepository {
     _scheduler.reschedule();
   }
 
+  // Reviews count towards the daily goal, which the reminder honours.
   @override
   Future<int> recordReview({
     required String cardId,
     required ReviewRating rating,
     DateTime? reviewedAt,
-  }) => _inner.recordReview(
-    cardId: cardId,
-    rating: rating,
-    reviewedAt: reviewedAt,
-  );
+  }) async {
+    final id = await _inner.recordReview(
+      cardId: cardId,
+      rating: rating,
+      reviewedAt: reviewedAt,
+    );
+    _scheduler.reschedule();
+    return id;
+  }
 
   @override
-  Future<void> deleteReview(int reviewId) => _inner.deleteReview(reviewId);
+  Future<void> deleteReview(int reviewId) async {
+    await _inner.deleteReview(reviewId);
+    _scheduler.reschedule();
+  }
 
   @override
   Future<List<DateTime>> getReviewTimestamps() => _inner.getReviewTimestamps();

@@ -1,6 +1,7 @@
 import 'dart:developer';
 
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/domain/review_streak.dart';
 import 'package:fluent_cards/features/notifications/domain/reminder_planner.dart';
 import 'package:fluent_cards/features/notifications/domain/review_notifier.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
@@ -55,10 +56,16 @@ class ReminderScheduler {
         return;
       }
       final cards = await _repository.getAllCards();
+      final now = _clock();
+      final activity = ReviewActivity.from(
+        await _repository.getReviewTimestamps(),
+        now,
+      );
       final plan = planReminder(
         dueTimes: cards.map((card) => card.nextReviewAt),
-        now: _clock(),
+        now: now,
         settings: settings,
+        reviewedToday: activity.reviewedToday,
       );
       if (plan == null) {
         await _notifier.cancel();

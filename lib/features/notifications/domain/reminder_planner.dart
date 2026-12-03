@@ -14,19 +14,35 @@ class ReminderPlan {
 /// [dueTimes] holds the `nextReviewAt` of every card. Returns `null` when
 /// nothing should be scheduled (notifications off, or no card will ever be
 /// due after [now]).
+///
+/// The daily goal is honoured like on Início: once [reviewedToday] reaches
+/// it, nothing more is announced today, and the count never exceeds what
+/// is left of the goal on the reminder's day.
 ReminderPlan? planReminder({
   required Iterable<DateTime> dueTimes,
   required DateTime now,
   required ProfileSettings settings,
+  int reviewedToday = 0,
 }) {
   if (!settings.notificationsEnabled) return null;
 
   final times = dueTimes.toList()..sort();
   if (times.isEmpty) return null;
 
+  final goal = settings.dailyGoal;
+  final goalMetToday = reviewedToday >= goal;
+  final tomorrow = DateTime(now.year, now.month, now.day + 1);
+
   DateTime? at;
   switch (settings.reminderMode) {
     case ReminderMode.immediate:
+      if (goalMetToday) {
+        // Done for today. Cards waiting (or coming due overnight) are
+        // announced in the morning, never at midnight.
+        final morning = _atMinutes(tomorrow, settings.quietEndMinutes);
+        at = times.first.isAfter(morning) ? times.first : morning;
+        break;
+      }
       // Cards already due need no reminder (the user is looking at the app
       // or the daily reminder covers it); wait for the next one to come due.
       for (final time in times) {
@@ -36,10 +52,12 @@ ReminderPlan? planReminder({
         }
       }
     case ReminderMode.daily:
-      // First reminder time that is in the future and has cards due by then.
+      // First reminder time that is in the future (tomorrow on, when the
+      // goal is already met) and has cards due by then.
+      final after = goalMetToday ? tomorrow : now;
       final earliest = times.first;
-      final floor = earliest.isAfter(now) ? earliest : now;
-      var candidate = _atMinutes(now, settings.dailyReminderMinutes);
+      final floor = earliest.isAfter(after) ? earliest : after;
+      var candidate = _atMinutes(after, settings.dailyReminderMinutes);
       while (!candidate.isAfter(now) || candidate.isBefore(floor)) {
         candidate = _atMinutes(
           DateTime(candidate.year, candidate.month, candidate.day + 1),
@@ -58,9 +76,15 @@ ReminderPlan? planReminder({
     );
   }
 
-  final dueCount = times.where((time) => !time.isAfter(at!)).length;
-  return ReminderPlan(at: at, dueCount: dueCount);
+  final due = times.where((time) => !time.isAfter(at!)).length;
+  // Quiet hours never move a reminder back into today, so `at` is today
+  // only while the goal is not met yet.
+  final room = _sameDay(at, now) ? goal - reviewedToday : goal;
+  return ReminderPlan(at: at, dueCount: due < room ? due : room);
 }
+
+bool _sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
 
 DateTime _atMinutes(DateTime day, int minutes) =>
     DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
