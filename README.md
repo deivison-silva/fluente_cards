@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml/badge.svg)](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml)
 
-Aplicativo Flutter offline-first focado em **revisão espaçada (Spaced Repetition)** para prática diária de frases e expressões em inglês — construído com arquitetura `feature-first`, `Cubit` (`flutter_bloc`), persistência local em **SQLite com Drift**, algoritmo SM-2 em Dart puro e testes automatizados rodando em CI.
+Aplicativo Flutter **offline-first** de **revisão espaçada** para praticar frases em inglês todos os dias, pensado para quem fala português. Você cria o card falando em português e o app traduz no próprio celular. A frase vem com a pronúncia (IPA, leitura aproximada e fala rápida), e a revisão pode ser por leitura, só de ouvido ou por ditado.
+
+Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o app usa arquitetura `feature-first`, `Cubit` (`flutter_bloc`), SQLite com **Drift**, o algoritmo SM-2 em Dart puro e cerca de 290 testes automatizados rodando no CI.
 
 ## Telas
 
@@ -10,52 +12,111 @@ Aplicativo Flutter offline-first focado em **revisão espaçada (Spaced Repetiti
 | :---: | :---: | :---: |
 | ![Tela Início](docs/screenshots/01-home.png) | ![Tela Revisar](docs/screenshots/02-review.png) | ![Tela Biblioteca](docs/screenshots/03-library.png) |
 
+> As capturas são da V1. A revisão hoje tem os modos Escuta e Ditado e mostra a pronúncia no verso do card.
+
+## Funcionalidades
+
+**Criar cards**
+- **Ditado em português:** você fala ou digita a frase e o app traduz para o inglês **no próprio celular** (Google ML Kit, offline depois de um download único de ~60 MB). O inglês é traduzido de volta para o português, para você conferir se o sentido bateu.
+- **Português informal entendido:** "tô", "pra" e "cê" são normalizados antes de traduzir.
+- **Memória de correções:** quando você corrige uma tradução, o app guarda a sua versão e a usa nas próximas vezes. As correções podem ser vistas, editadas e apagadas no Perfil.
+
+**Pronúncia** (no verso do card e ao vivo no editor)
+- **IPA** do inglês americano, no estilo dos dicionários para estudantes, com vogais longas marcadas (ʃiːp × ʃɪp).
+- **Leitura aproximada para brasileiros,** com a sílaba forte em maiúsculas: *tired* → `TÁI-ârd`.
+- **Na fala rápida:** reduções do dia a dia (*want to* → **wanna**, *could you* → **couldja**) e o "t" americano entre vogais, que soa como o "r" de "caro" (*water* → **WÓ-râr**, *not at all* → **ná-râ-ról**).
+- **Formas fracas no meio da frase:** *going to* → /tə/, e *the* vira /ði/ antes de vogal.
+- Uma legenda (botão "?") explica cada símbolo.
+
+**Revisão**
+- **SM-2** com passos de aprendizagem no mesmo dia (10 min → 1 h → 1 dia).
+- **Meta diária** que limita a fila do dia; ao cumpri-la, há uma "rodada extra" opcional.
+- **Três modos:**
+  - **Leitura:** a frase aparece no card.
+  - **Escuta:** a frase toca com o texto escondido.
+  - **Ditado:** você escreve o que ouviu e o app confere palavra por palavra (acertou, quase, errou ou faltou). Não contam como erro maiúsculas, pontuação, contrações ("I'm" = "I am") nem números ("2" = "two").
+- **Voz em inglês** do próprio aparelho, com três velocidades (Devagar, Calma, Natural) e um botão "ouvir devagar" em todo card. Se o celular não tem voz em inglês, o app explica como instalar.
+- **Desfazer avaliação,** sequência de dias, combos, mensagens de incentivo e confete ao concluir.
+
+**Lembretes e dados**
+- **Lembretes locais** que respeitam a meta diária, com horário de silêncio e sem push.
+- **Backup automático diário** numa pasta que você escolhe, guardando os últimos 7 dias. Os arquivos ficam no aparelho mesmo se o app for desinstalado.
+- **"Enviar uma cópia"** para o Drive ou o e-mail, e **restaurar** a partir de um arquivo ou colando o JSON.
+
 ## Arquitetura
 
 ```mermaid
 flowchart LR
   Shell["AppShell (NavigationBar)"] --> HomeUI["HomePage"]
-  Shell --> ReviewUI["ReviewPage"]
+  Shell --> ReviewUI["ReviewPage (Leitura / Escuta / Ditado)"]
   Shell --> LibraryUI["CardsLibraryPage / CardEditorPage"]
-  HomeUI --> HomeCubit["HomeCubit (flutter_bloc)"]
-  ReviewUI --> ReviewCubit["ReviewCubit (flutter_bloc)"]
-  LibraryUI --> LibraryCubit["CardsLibraryCubit (flutter_bloc)"]
-  ReviewCubit --> Scheduler["SpacedRepetitionScheduler (Pure Dart SM-2)"]
-  HomeCubit --> RepoInterface["FlashcardRepository (Interface)"]
-  ReviewCubit --> RepoInterface
-  LibraryCubit --> RepoInterface
-  RepoInterface --> Drift["DriftFlashcardRepository (SQLite - Produção)"]
-  RepoInterface -.-> InMem["InMemoryFlashcardRepository (Testes)"]
+  HomeUI --> HomeCubit["HomeCubit"]
+  ReviewUI --> ReviewCubit["ReviewCubit"]
+  LibraryUI --> LibraryCubit["CardsLibraryCubit"]
+  ReviewCubit --> Scheduler["SpacedRepetitionScheduler (SM-2, Dart puro)"]
+  HomeCubit --> Repo["FlashcardRepository"]
+  ReviewCubit --> Repo
+  LibraryCubit --> Repo
+  Repo --> Drift["DriftFlashcardRepository (SQLite)"]
+  Repo -.-> InMem["InMemoryFlashcardRepository (testes)"]
+  LibraryUI --> Assist["PhraseAssistant"]
+  Assist --> Translator["MlKitPhraseTranslator (on-device)"]
+  Assist --> Memory["DriftPhraseMemory (correções)"]
+  ReviewUI --> Pron["PronunciationService (CMUdict)"]
+  LibraryUI --> Pron
+  ReviewUI --> Speaker["CardSpeaker (TTS)"]
+  Backup["AutoBackupCubit"] --> Storage["AndroidBackupStorage (SAF)"]
 ```
 
-## Decisões Técnicas & Trade-offs
+Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integrações com a plataforma (voz, tradução, arquivos) ficam atrás de interfaces, e os testes usam versões falsas delas.
 
-- **Arquitetura `feature-first` pragmática:** separação clara entre `domain`, `data` e `presentation` sem camadas de *use case* redundantes onde uma interface de repositório + função pura de domínio já resolvem com alta testabilidade.
-- **Persistência local com Drift (SQLite):** `DriftFlashcardRepository` persiste cards e histórico de agendamento no diretório de documentos do dispositivo usando `NativeDatabase.createInBackground` (em *isolate* separado) com seed automático do deck inicial apenas no primeiro uso (`seedStarterDeckOnce`, marcado na tabela `AppMeta`). `InMemoryFlashcardRepository` continua disponível para testes rápidos e determinísticos.
-- **Gerenciamento de estado com `Cubit` + `sealed class` (Dart 3):** estados explícitos (`ReviewLoading`, `ReviewInProgress`, `ReviewEmpty`, `ReviewCompleted`, `ReviewFailure`) com `switch` exaustivo na UI — eliminando estados impossíveis e `setState` espalhado.
-- **Algoritmo SM-2 em Dart puro com relógio injetável:** `SpacedRepetitionScheduler` suporta passos intradia de aprendizagem (`10 min` → `1 h` → `1 dia`) para cards novos e para cards que voltam a errar depois de um lapso, e recebe `clock` por injeção, mantendo os testes unitários determinísticos. Um teste com relógio que avança (como o `DateTime.now()` real) protege a decisão de recolocar o card na fila da sessão.
-- **Tom divertido:** mensagens durante a sessão (combo de acertos, metade do caminho, incentivo após um erro), resumo ao concluir com confete, sequência e meta do dia, horário do próximo card na tela vazia e notificações com textos variados. Todos os textos ficam em `lib/app/copy/fun_copy.dart`.
-- **Perfil e configurações:** ícone no topo do Início. Nome e avatar, meta diária (progresso no Início), tema claro/escuro/sistema e cor de destaque, lembretes e backup. Tudo fica no aparelho (`shared_preferences`).
-- **Lembretes locais:** uma única notificação agendada para o próximo card pendente ("assim que houver") ou um aviso diário em horário fixo, com horário de silêncio. Sem servidor nem push; usa alarme inexato e é reagendada ao reiniciar o celular. Se os avisos atrasarem, libere o app da otimização de bateria (atalho no Perfil).
-- **Backup offline com histórico:** Exportar copia um JSON compacto (formato v2) com os cards e o histórico de revisões, então a sequência de dias sobrevive à restauração. Importar é atômico e não duplica revisões ao reimportar o mesmo backup; arquivos v1 continuam aceitos.
-- **Fora da V1 de propósito:** sem login/backend e sem áudio/TTS para manter o app 100% offline-first, rápido e com escopo controlado.
+## Decisões técnicas & trade-offs
 
-## Roadmap (4 Semanas)
+**Base**
+- **`feature-first` pragmático:** `domain`, `data` e `presentation` separados, sem camadas de *use case* onde uma interface de repositório e uma função pura de domínio já bastam.
+- **Drift (SQLite) em *isolate* separado** (`NativeDatabase.createInBackground`), hoje em `schemaVersion: 4`, com migrações `onUpgrade` (histórico de revisões, marcação do deck inicial e correções de tradução). `InMemoryFlashcardRepository` mantém os testes rápidos e determinísticos.
+- **`Cubit` + `sealed class`:** estados explícitos (`ReviewLoading`, `ReviewInProgress`, `ReviewEmpty`, `ReviewCompleted`, `ReviewFailure`) com `switch` exaustivo na UI.
+- **SM-2 com relógio injetável:** testes determinísticos. Um teste com relógio que avança de verdade protege a volta do card à fila da sessão.
 
-- [x] **Semana 1:** Arquitetura base, algoritmo SM-2 em Dart puro, `ReviewCubit`, UI de revisão, testes unitários/widget e CI no GitHub Actions.
-- [x] **Semana 2:** Persistência local real com **Drift (SQLite)**, testes contra SQLite em memória, `NavigationBar` e tela de biblioteca com busca, filtro por tag e CRUD de cards.
-- [x] **Semana 3:** Tela Home (resumo diário, pendentes por tag, contagem em dia e atalhos rápidos) + testes unitários e de widget.
-- [x] **Semana 4:** Prints reais no README, revisão final de lint/metadados, identidade visual própria (Deep Teal + Dark Mode), preview de intervalos e validação do APK release para a V1.
-- [x] **V1.1:** Desfazer avaliação (`Undo`) na revisão, histórico de revisões (`ReviewLogs` no Drift `schemaVersion: 2` com migração `onUpgrade`), streak diário e revisados hoje na Home, e backup offline do deck (Exportar/Importar JSON).
-- [x] **V1.2:**
-  - Deck inicial semeado só uma vez (`AppMeta`, `schemaVersion: 3`).
-  - "Errei" volta a encerrar a sessão no relógio real, e o reaprendizado após um lapso ficou consistente.
-  - O card de revisão rola com frases longas ou fonte grande.
-  - Atualização ao voltar do segundo plano, e o botão Voltar leva à Início.
-  - Backup v2 com histórico e o botão "Colar e importar".
-  - Validação clara na importação.
-  - Ícone próprio (adaptativo e monocromático).
-  - Assinatura de release via `key.properties`.
+**Tradução**
+- **ML Kit on-device em vez de uma API na nuvem:** é grátis, funciona offline e não tem custo por usuário. O preço é a qualidade, mais fraca em expressões. Por isso existem o português traduzido de volta e a memória de correções, que tem prioridade sobre a máquina.
+- **Regra do R8 para o ML Kit** (`android/app/proguard-rules.pro`): no release, o R8 removia os construtores que o ML Kit chama por reflexão, e a tradução falhava com `MissingPluginException`. No debug, tudo funcionava.
+
+**Pronúncia**
+- **CMU Pronouncing Dictionary** (licença BSD, ~126 mil palavras) embutido como asset gzip de ~870 KB, gerado por `tool/build_pronunciation_asset.py`. Ele é lido em um *isolate* ao abrir o app, para não travar a interface. A licença aparece em Perfil → Sobre → Licenças.
+- **Conversão própria de ARPAbet** para IPA e para a leitura em português, com divisão silábica por *maximal onset*.
+- **Fala rápida conservadora:** "going to" só vira "gonna" antes de um verbo ("going to the store" não vira), uma pausa desfaz a redução e há no máximo 5 dicas por frase. A linha principal do IPA continua igual à do dicionário.
+
+**Revisão**
+- **Ditado tolerante:** o alinhamento palavra a palavra usa distância de edição com custos graduados, para que um erro de digitação ("trough") não conte como erro de escuta. O corretor do teclado fica desligado no campo, para não "corrigir" inglês para português.
+- **Animações para celular fraco:** a referência é um Galaxy A12. O giro do card só anima uma matriz entre duas faces prontas. O confete tem camada própria (`RepaintBoundary`), redesenha sem reconstruir widgets e começa depois da entrada da tela. Tudo respeita a opção do sistema de reduzir animações.
+
+**Backup**
+- **Pasta escolhida pelo usuário (Storage Access Framework)** em vez da API do Google Drive. Não precisa de permissão de armazenamento, de login nem de projeto no Google Cloud, e os arquivos sobrevivem à desinstalação. Para proteger contra a perda do aparelho, há o "Enviar uma cópia" (via `FileProvider`).
+- **Formato v3** (cards, histórico de revisões e correções de tradução). A importação é atômica e não duplica revisões; os formatos v1 e v2 continuam aceitos.
+
+**Outros**
+- **Textos com tom leve** centralizados em `lib/app/copy/fun_copy.dart`.
+- **Lembretes:** uma única notificação local, com alarme inexato e reagendada ao reiniciar o celular. O texto respeita a meta: depois de cumpri-la, nada mais é anunciado no dia.
+
+## Histórico de versões
+
+- **V1 (4 semanas):** arquitetura base, SM-2, `ReviewCubit`, Drift, biblioteca com busca, tags e CRUD, tela Início, identidade visual (Deep Teal e modo escuro) e CI.
+- **V1.1:** desfazer avaliação, histórico de revisões (`schemaVersion: 2`), sequência de dias e backup em JSON.
+- **V1.2:** deck inicial semeado uma vez só (`schemaVersion: 3`), backup v2 com histórico, ícone próprio e assinatura de release via `key.properties`.
+- **1.3.0:** Perfil (nome, meta, tema e cor), lembretes locais com horário de silêncio, giro 3D do card, deck inicial maior liberado em 10 cards por dia e o tom divertido.
+- **1.4.0 / 1.4.1:** a meta diária passou a limitar a fila do dia, cards lidos em voz alta, ajuda para instalar uma voz em inglês e lembretes que respeitam a meta.
+- **1.5.0:** cards criados por ditado em português com tradução offline e memória de correções (`schemaVersion: 4`), pronúncia em IPA e leitura aproximada, confete fluido em celulares fracos.
+- **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
+- **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
+
+**Próximos passos (publicação na Play Store, adiada por enquanto):**
+- primeiro uso guiado;
+- relatório de erros;
+- tela "Sobre" com contato e política de privacidade;
+- backup nativo do Android para a conta Google;
+- formulário de segurança dos dados (o reconhecimento de fala e o ML Kit podem falar com servidores do Google);
+- teste fechado com 12 testadores por 14 dias.
 
 ## Como rodar
 
@@ -65,14 +126,12 @@ dart run build_runner build
 flutter run
 ```
 
-## Qualidade, Testes e CI
+## Qualidade, testes e CI
 
-O workflow de CI (`.github/workflows/ci.yml`) executa geração de código, verificação de formatação, análise estática, testes automatizados e build de APK release. Os testes são, atualmente, 74 e cobrem:
-- SM-2, `DeckJsonCodec`, `InMemoryFlashcardRepository` e `DriftFlashcardRepository`;
-- `HomeCubit`, `ReviewCubit` e `CardsLibraryCubit`;
-- `AppShell`, `HomePage`, `ReviewPage` e `CardsLibraryPage`.
-
-Os comandos são:
+O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **293 testes**, cobrindo:
+- **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida e português informal.
+- **Dados:** `DeckJsonCodec`, repositórios em memória e Drift, memória de correções, o dicionário de pronúncia embutido e o backup automático (rotação de 7 dias, falhas e perda de acesso à pasta).
+- **Telas:** Início, revisão (voz, modos Escuta e Ditado), biblioteca, editor com tradução, Perfil, pronúncia e confete.
 
 ```bash
 dart run build_runner build
@@ -82,11 +141,13 @@ flutter test
 flutter build apk --release
 ```
 
-> O APK gerado pelo CI é assinado com uma chave debug temporária do runner, então serve só para validar o build. **Não o instale no seu celular**: ele não atualiza o app instalado com a sua chave de release.
+> O APK gerado pelo CI é assinado com uma chave debug temporária, então serve só para validar o build. **Não o instale no seu celular**: ele não atualiza o app instalado com a sua chave de release.
+
+Mudanças só em documentação podem ir com `[skip ci]` na mensagem do commit.
 
 ## Instalar no Android (uso pessoal)
 
-Os dados (cards, agendamento e histórico) existem **só no aparelho**. Instalar sempre com a mesma chave é o que permite atualizar sem desinstalar, porque desinstalar apaga o banco.
+Os dados (cards, agendamento, histórico e correções) existem **só no aparelho**. Instalar sempre com a mesma chave é o que permite atualizar sem desinstalar, porque desinstalar apaga o banco.
 
 1. **Chave de release (uma vez):** gere o keystore **fora do projeto**. O comando é interativo e pede as senhas.
    ```bash
@@ -98,15 +159,18 @@ Os dados (cards, agendamento e histórico) existem **só no aparelho**. Instalar
    ```
    - Preencha o `android/key.properties`, que é ignorado pelo git. Em PKCS12, a senha do store e a da chave são a mesma.
    - **Guarde o `.jks` e a senha** num gerenciador de senhas ou na nuvem. Sem eles, nenhum build futuro instala por cima do app.
-   - Sem o `key.properties`, o build release local **para logo no início**, com uma mensagem explicando o que fazer. Isso evita instalar no celular um APK assinado com a chave debug. Só o CI, que define `CI=true`, assina com a chave debug.
+   - Sem o `key.properties`, o build release local **para logo no início**, com uma mensagem explicando o que fazer. Só o CI, que define `CI=true`, assina com a chave debug.
 2. **Build:** confira o ABI do aparelho com `adb shell getprop ro.product.cpu.abi` (quase sempre `arm64-v8a`) e gere o APK.
    ```bash
    flutter build apk --release --target-platform android-arm64
    ```
-   - O APK sai com ~20 MB, contra ~57 MB do universal.
+   - O APK sai com ~39 MB. Boa parte disso é a biblioteca de tradução do ML Kit (~16 MB por arquitetura).
+   - O `build.gradle.kts` deixa de fora as bibliotecas nativas das outras arquiteturas, porque o `--target-platform` sozinho só filtra as do Flutter.
    - Evite `--split-per-abi`: ele soma 2000 ao `versionCode`, e um APK universal depois seria recusado como versão mais antiga.
-3. **Instalar ou atualizar:** use `adb install -r build/app/outputs/flutter-apk/app-release.apk`. O `-r` preserva os dados.
-4. **Antes de desinstalar ou trocar de aparelho:** Início → ícone de perfil → Dados → **Exportar backup (JSON)**, e guarde o texto copiado (nota, e-mail para você). Para restaurar, use Perfil → Dados → Importar backup (JSON) → **Colar e importar**.
+3. **Instalar ou atualizar:** use `adb install -r build/app/outputs/flutter-apk/app-release.apk` (o `-r` preserva os dados), ou abra o APK no próprio celular e toque em "Atualizar".
+4. **Backup:** ligue em Perfil → Dados → **Backup automático** e escolha uma pasta (por exemplo, Documentos/FluentCards).
+   - **Antes de trocar de aparelho,** use **"Enviar uma cópia"** para o Drive ou o e-mail.
+   - **Para restaurar,** use Perfil → Dados → **Restaurar backup** → "Escolher arquivo".
 
 ## Documentação
 
