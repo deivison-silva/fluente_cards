@@ -1,3 +1,4 @@
+import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/pages/cards_library_page.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
@@ -40,8 +41,16 @@ class _AppShellState extends State<AppShell> {
 
   void _onDestinationSelected(int index) {
     if (index == _selectedIndex) return;
+    // A phrase still being read must not follow the user to another tab.
+    context.read<CardSpeaker>().stop();
     setState(() => _selectedIndex = index);
     _loadTab(index);
+  }
+
+  /// Daily goal already met: another round of up to a goal's worth of cards.
+  void _startExtraReview() {
+    setState(() => _selectedIndex = 1);
+    context.read<ReviewCubit>().loadDueCards(extra: true);
   }
 
   void _loadTab(int index) {
@@ -72,6 +81,7 @@ class _AppShellState extends State<AppShell> {
       0 => HomePage(
         key: const ValueKey('tab-home'),
         onStartReview: () => _onDestinationSelected(1),
+        onStartExtraReview: _startExtraReview,
         onOpenLibrary: () => _onDestinationSelected(2),
       ),
       1 => const ReviewPage(key: ValueKey('tab-review')),

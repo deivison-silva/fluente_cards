@@ -114,10 +114,16 @@ abstract final class AppTheme {
         backgroundColor: scaffoldBackground,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        titleTextStyle: base.textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.w700,
+        // Same scale as the page headings below it (headlineSmall), so the
+        // title doesn't look smaller than the content.
+        toolbarHeight: 64,
+        titleSpacing: 20,
+        titleTextStyle: base.textTheme.headlineSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.2,
           color: scheme.onSurface,
         ),
+        actionsIconTheme: IconThemeData(color: scheme.onSurface, size: 26),
       ),
       cardTheme: CardThemeData(
         color: cardBackground,

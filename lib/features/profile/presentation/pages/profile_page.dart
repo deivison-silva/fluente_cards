@@ -27,6 +27,22 @@ class ProfilePage extends StatelessWidget {
                   children: [_DailyGoalTile(settings: settings)],
                 ),
                 _Section(
+                  title: 'Revisão',
+                  children: [
+                    SwitchListTile(
+                      secondary: const Icon(Icons.volume_up_outlined),
+                      title: const Text('Ler cards em voz alta'),
+                      subtitle: const Text(
+                        'Fala a frase em inglês assim que o card aparece. '
+                        'O botão de alto-falante funciona sempre.',
+                      ),
+                      value: settings.autoSpeak,
+                      onChanged: (value) =>
+                          context.read<ProfileCubit>().setAutoSpeak(value),
+                    ),
+                  ],
+                ),
+                _Section(
                   title: 'Aparência',
                   children: [_AppearanceTile(settings: settings)],
                 ),
@@ -306,7 +322,8 @@ class _DailyGoalTile extends StatelessWidget {
                 context.read<ProfileCubit>().setDailyGoal(value.round()),
           ),
           Text(
-            'Aparece como progresso na tela Início.',
+            'Quantos cards entram na revisão de cada dia. Bateu a meta? '
+            'Dá pra fazer uma rodada extra.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

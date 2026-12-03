@@ -33,6 +33,7 @@ class ProfileSettings extends Equatable {
     this.quietHoursEnabled = false,
     this.quietStartMinutes = 22 * 60,
     this.quietEndMinutes = 8 * 60,
+    this.autoSpeak = true,
   });
 
   static const int defaultDailyGoal = 20;
@@ -51,6 +52,9 @@ class ProfileSettings extends Equatable {
   final bool quietHoursEnabled;
   final int quietStartMinutes;
   final int quietEndMinutes;
+
+  /// Reads each card's phrase aloud as soon as it shows up in a review.
+  final bool autoSpeak;
 
   Color get accentColor => accentPalette[accentIndex % accentPalette.length];
 
@@ -78,6 +82,7 @@ class ProfileSettings extends Equatable {
     bool? quietHoursEnabled,
     int? quietStartMinutes,
     int? quietEndMinutes,
+    bool? autoSpeak,
   }) {
     return ProfileSettings(
       displayName: displayName ?? this.displayName,
@@ -90,6 +95,7 @@ class ProfileSettings extends Equatable {
       quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
       quietStartMinutes: quietStartMinutes ?? this.quietStartMinutes,
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
+      autoSpeak: autoSpeak ?? this.autoSpeak,
     );
   }
 
@@ -105,5 +111,6 @@ class ProfileSettings extends Equatable {
     quietHoursEnabled,
     quietStartMinutes,
     quietEndMinutes,
+    autoSpeak,
   ];
 }

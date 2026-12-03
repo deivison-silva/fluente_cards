@@ -6,6 +6,7 @@ import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/profile/presentation/pages/profile_page.dart';
+import 'package:fluent_cards/features/review/domain/daily_queue.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -14,10 +15,12 @@ class HomePage extends StatelessWidget {
     super.key,
     required this.onStartReview,
     required this.onOpenLibrary,
+    this.onStartExtraReview,
   });
 
   final VoidCallback onStartReview;
   final VoidCallback onOpenLibrary;
+  final VoidCallback? onStartExtraReview;
 
   Future<void> _openProfile(BuildContext context) async {
     // The route sits above the cubits (they live under `home`), so hand them
@@ -50,7 +53,7 @@ class HomePage extends StatelessWidget {
             builder: (context, settings) => IconButton(
               tooltip: 'Perfil',
               onPressed: () => _openProfile(context),
-              icon: ProfileAvatar(settings: settings, radius: 14),
+              icon: ProfileAvatar(settings: settings, radius: 17),
             ),
           ),
           const SizedBox(width: 8),
@@ -68,6 +71,7 @@ class HomePage extends StatelessWidget {
               HomeLoaded() => _HomeLoadedView(
                 state: state,
                 onStartReview: onStartReview,
+                onStartExtraReview: onStartExtraReview ?? onStartReview,
                 onOpenLibrary: onOpenLibrary,
               ),
             };
@@ -82,11 +86,13 @@ class _HomeLoadedView extends StatelessWidget {
   const _HomeLoadedView({
     required this.state,
     required this.onStartReview,
+    required this.onStartExtraReview,
     required this.onOpenLibrary,
   });
 
   final HomeLoaded state;
   final VoidCallback onStartReview;
+  final VoidCallback onStartExtraReview;
   final VoidCallback onOpenLibrary;
 
   @override
@@ -94,6 +100,14 @@ class _HomeLoadedView extends StatelessWidget {
     final theme = Theme.of(context);
 
     final profile = context.watch<ProfileCubit>().state;
+    // Derived here, not in the cubit: a goal changed in the profile shows up
+    // right away, without reloading anything.
+    final queue = DailyQueueSummary.of(
+      learningDue: state.learningDueCount,
+      otherDue: state.dueCount - state.learningDueCount,
+      goal: profile.dailyGoal,
+      reviewedToday: state.reviewedTodayCount,
+    );
 
     // Keeps "Próxima rodada em X" and the greeting current, and reloads the
     // summary as soon as the next card becomes due.
@@ -116,6 +130,8 @@ class _HomeLoadedView extends StatelessWidget {
           ],
           _DailyHeroCard(
             state: state,
+            queue: queue,
+            onStartExtraReview: onStartExtraReview,
             nextReviewLabel: state.nextScheduledReviewAt == null
                 ? null
                 : formatUntil(state.nextScheduledReviewAt!, now),
@@ -246,14 +262,18 @@ class _DailyGoalCard extends StatelessWidget {
 class _DailyHeroCard extends StatelessWidget {
   const _DailyHeroCard({
     required this.state,
+    required this.queue,
     required this.nextReviewLabel,
     required this.onStartReview,
+    required this.onStartExtraReview,
     required this.onOpenLibrary,
   });
 
   final HomeLoaded state;
+  final DailyQueueSummary queue;
   final String? nextReviewLabel;
   final VoidCallback onStartReview;
+  final VoidCallback onStartExtraReview;
   final VoidCallback onOpenLibrary;
 
   @override
@@ -326,9 +346,16 @@ class _DailyHeroCard extends StatelessWidget {
       );
     }
 
-    final dueText = state.dueCount == 1
-        ? '1 card pendente hoje'
-        : '${state.dueCount} cards pendentes hoje';
+    if (queue.today == 0) {
+      return _GoalReachedCard(
+        pending: queue.beyondGoal,
+        onStartExtraReview: onStartExtraReview,
+      );
+    }
+
+    final dueText = queue.today == 1
+        ? '1 card pra hoje'
+        : '${queue.today} cards pra hoje';
 
     return Card(
       elevation: 0,
@@ -348,16 +375,82 @@ class _DailyHeroCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              FunCopy.dueNudge(state.dueCount + DateTime.now().day),
+              FunCopy.dueNudge(queue.today + DateTime.now().day),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onPrimaryContainer,
               ),
             ),
+            if (queue.beyondGoal > 0) ...[
+              const SizedBox(height: 4),
+              Text(
+                '+${queue.beyondGoal} na fila depois da meta',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onPrimaryContainer.withValues(
+                    alpha: 0.75,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton.icon(
               onPressed: onStartReview,
               icon: const Icon(Icons.play_arrow_rounded),
               label: const Text('Iniciar revisão'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalReachedCard extends StatelessWidget {
+  const _GoalReachedCard({
+    required this.pending,
+    required this.onStartExtraReview,
+  });
+
+  final int pending;
+  final VoidCallback onStartExtraReview;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final onColor = theme.colorScheme.onSecondaryContainer;
+    return Card(
+      elevation: 0,
+      color: theme.colorScheme.secondaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.flag_rounded, color: onColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Meta do dia batida!',
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: onColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              pending == 1
+                  ? 'Ainda tem 1 card na fila. Topa uma rodada extra?'
+                  : 'Ainda tem $pending cards na fila. Topa uma rodada extra?',
+              style: theme.textTheme.bodyMedium?.copyWith(color: onColor),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.tonalIcon(
+              onPressed: onStartExtraReview,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Rodada extra'),
             ),
           ],
         ),

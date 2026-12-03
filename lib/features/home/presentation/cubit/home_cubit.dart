@@ -24,12 +24,14 @@ class HomeCubit extends Cubit<HomeState> {
       final reviewTimestamps = await _repository.getReviewTimestamps();
 
       var dueCount = 0;
+      var learningDueCount = 0;
       DateTime? nextScheduled;
       final tagCounts = <String, int>{};
 
       for (final card in allCards) {
         if (card.isDueAt(now)) {
           dueCount++;
+          if (card.lapses > 0) learningDueCount++;
           final tag = card.tag?.trim();
           if (tag != null && tag.isNotEmpty) {
             tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
@@ -51,6 +53,7 @@ class HomeCubit extends Cubit<HomeState> {
       emit(
         HomeLoaded(
           dueCount: dueCount,
+          learningDueCount: learningDueCount,
           totalCount: allCards.length,
           upToDateCount: allCards.length - dueCount,
           dueByTag: Map<String, int>.unmodifiable(orderedTags),

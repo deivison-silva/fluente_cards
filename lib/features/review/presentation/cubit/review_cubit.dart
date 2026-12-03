@@ -4,6 +4,7 @@ import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/review_streak.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/review/domain/daily_queue.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_state.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -28,32 +29,28 @@ class ReviewCubit extends Cubit<ReviewState> {
   ReviewCubit({
     required this._repository,
     this._scheduler = const SpacedRepetitionScheduler(),
+    this._dailyGoal,
   }) : super(const ReviewLoading());
 
   final FlashcardRepository _repository;
   final SpacedRepetitionScheduler _scheduler;
+
+  /// Reads the current daily goal (it can change in the profile at any
+  /// time); `null` means no cap.
+  final int Function()? _dailyGoal;
   _UndoSnapshot? _lastUndo;
 
   /// Guards against a second rating/undo starting while one is still being
   /// written (e.g. a double tap), which would record the review twice.
   bool _isBusy = false;
 
-  Future<void> loadDueCards() async {
+  /// Starts a session with today's share of the due cards. With [extra]
+  /// the daily goal is already met and the user asked for another round.
+  Future<void> loadDueCards({bool extra = false}) async {
     _lastUndo = null;
     emit(const ReviewLoading());
     try {
-      final dueCards = await _repository.getDueCards();
-      if (dueCards.isEmpty) {
-        emit(ReviewEmpty(nextDueAt: await _nextDueAt()));
-        return;
-      }
-      emit(
-        ReviewInProgress(
-          queue: dueCards,
-          currentIndex: 0,
-          isAnswerVisible: false,
-        ),
-      );
+      emit(await _nextSessionState(extra: extra));
     } catch (error) {
       log('FluentCards: failed to load due cards', error: error);
       emit(
@@ -72,19 +69,9 @@ class ReviewCubit extends Cubit<ReviewState> {
       return state is ReviewInProgress;
     }
     try {
-      final dueCards = await _repository.getDueCards();
-      if (dueCards.isEmpty) {
-        emit(ReviewEmpty(nextDueAt: await _nextDueAt()));
-        return false;
-      }
-      emit(
-        ReviewInProgress(
-          queue: dueCards,
-          currentIndex: 0,
-          isAnswerVisible: false,
-        ),
-      );
-      return true;
+      final next = await _nextSessionState();
+      emit(next);
+      return next is ReviewInProgress;
     } catch (error) {
       log('FluentCards: failed to refresh due cards', error: error);
       emit(
@@ -96,9 +83,37 @@ class ReviewCubit extends Cubit<ReviewState> {
     }
   }
 
+  Future<ReviewState> _nextSessionState({bool extra = false}) async {
+    final dueCards = await _repository.getDueCards();
+    final goal = _dailyGoal?.call();
+    final queue = goal == null
+        ? dueCards
+        : planDailyQueue(
+            due: dueCards,
+            goal: goal,
+            reviewedToday: (await _activity(_scheduler.clock())).reviewedToday,
+            extra: extra,
+          );
+    if (queue.isEmpty) {
+      return ReviewEmpty(
+        nextDueAt: await _nextDueAt(),
+        pendingBeyondGoal: dueCards.length,
+      );
+    }
+    return ReviewInProgress(
+      queue: queue,
+      currentIndex: 0,
+      isAnswerVisible: false,
+    );
+  }
+
+  /// Next card to become due in the future. Cards already due but held back
+  /// by the daily goal don't count: the empty screen would reload forever.
   Future<DateTime?> _nextDueAt() async {
+    final now = _scheduler.clock();
     DateTime? next;
     for (final card in await _repository.getAllCards()) {
+      if (card.isDueAt(now)) continue;
       if (next == null || card.nextReviewAt.isBefore(next)) {
         next = card.nextReviewAt;
       }

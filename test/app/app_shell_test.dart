@@ -48,7 +48,7 @@ void main() {
     now = DateTime(2026, 11, 25, 10);
     await _goToBackgroundAndReturn(tester);
 
-    expect(find.text('1 card pendente hoje'), findsOneWidget);
+    expect(find.text('1 card pra hoje'), findsOneWidget);
   });
 
   testWidgets('returning to the app keeps a review session in progress', (

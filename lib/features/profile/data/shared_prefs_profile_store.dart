@@ -18,6 +18,7 @@ class SharedPrefsProfileStore implements ProfileStore {
   static const _quiet = 'profile.quietEnabled';
   static const _quietStart = 'profile.quietStart';
   static const _quietEnd = 'profile.quietEnd';
+  static const _autoSpeak = 'profile.autoSpeak';
 
   @override
   Future<ProfileSettings> load() async {
@@ -47,6 +48,7 @@ class SharedPrefsProfileStore implements ProfileStore {
           _minutes(_prefs.getInt(_quietStart)) ?? defaults.quietStartMinutes,
       quietEndMinutes:
           _minutes(_prefs.getInt(_quietEnd)) ?? defaults.quietEndMinutes,
+      autoSpeak: _prefs.getBool(_autoSpeak) ?? defaults.autoSpeak,
     );
   }
 
@@ -63,6 +65,7 @@ class SharedPrefsProfileStore implements ProfileStore {
       _prefs.setBool(_quiet, settings.quietHoursEnabled),
       _prefs.setInt(_quietStart, settings.quietStartMinutes),
       _prefs.setInt(_quietEnd, settings.quietEndMinutes),
+      _prefs.setBool(_autoSpeak, settings.autoSpeak),
     ]);
   }
 

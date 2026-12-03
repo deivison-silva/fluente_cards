@@ -1,6 +1,7 @@
 import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
+import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -34,7 +35,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('1 card pendente hoje'), findsOneWidget);
+      expect(find.text('1 card pra hoje'), findsOneWidget);
       expect(find.text('Reunião (1)'), findsOneWidget);
 
       await tester.tap(find.text('Iniciar revisão'));
@@ -85,5 +86,39 @@ void main() {
 
     expect(find.text('Tudo em dia!'), findsOneWidget);
     expect(find.text('Iniciar revisão'), findsNothing);
+  });
+
+  testWidgets('the daily goal caps the cards offered for today', (
+    tester,
+  ) async {
+    final repository = InMemoryFlashcardRepository(
+      seed: [
+        for (var i = 0; i < 8; i++)
+          Flashcard(
+            id: '$i',
+            front: 'Phrase $i',
+            back: 'Frase $i',
+            nextReviewAt: fixedNow,
+          ),
+      ],
+      clock: () => fixedNow,
+    );
+
+    await tester.pumpWidget(
+      FluentCardsApp(
+        repository: repository,
+        clock: () => fixedNow,
+        initialProfile: const ProfileSettings(dailyGoal: 5),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('5 cards pra hoje'), findsOneWidget);
+    expect(find.text('+3 na fila depois da meta'), findsOneWidget);
+
+    await tester.tap(find.text('Iniciar revisão'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Card 1 de 5'), findsOneWidget);
   });
 }

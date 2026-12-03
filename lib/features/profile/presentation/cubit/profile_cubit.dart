@@ -48,6 +48,9 @@ class ProfileCubit extends Cubit<ProfileSettings> {
     ),
   );
 
+  Future<void> setAutoSpeak(bool enabled) =>
+      _apply(state.copyWith(autoSpeak: enabled));
+
   /// Turns reminders on or off. Turning on asks for the OS permission first
   /// and returns `false` (leaving them off) when it is denied.
   Future<bool> setNotificationsEnabled(bool enabled) async {

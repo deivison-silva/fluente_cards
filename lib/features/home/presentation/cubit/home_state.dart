@@ -17,6 +17,7 @@ final class HomeLoaded extends HomeState {
     required this.totalCount,
     required this.upToDateCount,
     required this.dueByTag,
+    this.learningDueCount = 0,
     this.reviewedTodayCount = 0,
     this.currentStreakDays = 0,
     this.nextScheduledReviewAt,
@@ -26,6 +27,10 @@ final class HomeLoaded extends HomeState {
   final int totalCount;
   final int upToDateCount;
   final Map<String, int> dueByTag;
+
+  /// Due cards in an intraday learning step; they are not capped by the
+  /// daily goal.
+  final int learningDueCount;
   final int reviewedTodayCount;
   final int currentStreakDays;
   final DateTime? nextScheduledReviewAt;
@@ -36,6 +41,7 @@ final class HomeLoaded extends HomeState {
     totalCount,
     upToDateCount,
     dueByTag,
+    learningDueCount,
     reviewedTodayCount,
     currentStreakDays,
     nextScheduledReviewAt,

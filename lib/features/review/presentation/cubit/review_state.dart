@@ -14,13 +14,19 @@ final class ReviewLoading extends ReviewState {
 }
 
 final class ReviewEmpty extends ReviewState {
-  const ReviewEmpty({this.nextDueAt});
+  const ReviewEmpty({this.nextDueAt, this.pendingBeyondGoal = 0});
 
   /// When the next card becomes due; `null` when the deck is empty.
   final DateTime? nextDueAt;
 
+  /// Due cards held back because today's goal is already met; an extra
+  /// round can still take them.
+  final int pendingBeyondGoal;
+
+  bool get goalReached => pendingBeyondGoal > 0;
+
   @override
-  List<Object?> get props => [nextDueAt];
+  List<Object?> get props => [nextDueAt, pendingBeyondGoal];
 }
 
 final class ReviewInProgress extends ReviewState {

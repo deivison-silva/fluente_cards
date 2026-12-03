@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/app.dart';
+import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/features/cards/data/drift/app_database.dart';
 import 'package:fluent_cards/features/cards/data/drift/drift_flashcard_repository.dart';
 import 'package:fluent_cards/features/notifications/data/local_review_notifier.dart';
@@ -19,6 +20,7 @@ Future<void> main() async {
       profileStore: profileStore,
       initialProfile: await profileStore.load(),
       notifier: LocalReviewNotifier(),
+      speaker: DeviceCardSpeaker(),
     ),
   );
 }

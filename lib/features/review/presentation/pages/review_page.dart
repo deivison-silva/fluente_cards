@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:fluent_cards/app/copy/fun_copy.dart';
+import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/app/widgets/confetti_burst.dart';
 import 'package:fluent_cards/app/widgets/live_clock.dart';
@@ -73,6 +74,13 @@ class ReviewPage extends StatelessWidget {
                     key: ValueKey('review-loading'),
                     child: CircularProgressIndicator(),
                   ),
+                  ReviewEmpty(goalReached: true, :final pendingBeyondGoal) =>
+                    _GoalReachedView(
+                      key: const ValueKey('review-goal-reached'),
+                      pending: pendingBeyondGoal,
+                      onExtraRound: () =>
+                          context.read<ReviewCubit>().loadDueCards(extra: true),
+                    ),
                   ReviewEmpty(:final nextDueAt) => _EmptyView(
                     key: const ValueKey('review-empty'),
                     nextDueAt: nextDueAt,
@@ -103,10 +111,44 @@ class ReviewPage extends StatelessWidget {
   }
 }
 
-class _ReviewSessionView extends StatelessWidget {
+class _ReviewSessionView extends StatefulWidget {
   const _ReviewSessionView({super.key, required this.state});
 
   final ReviewInProgress state;
+
+  @override
+  State<_ReviewSessionView> createState() => _ReviewSessionViewState();
+}
+
+class _ReviewSessionViewState extends State<_ReviewSessionView> {
+  late final CardSpeaker _speaker = context.read<CardSpeaker>();
+
+  ReviewInProgress get state => widget.state;
+
+  @override
+  void initState() {
+    super.initState();
+    _autoSpeak();
+  }
+
+  @override
+  void didUpdateWidget(_ReviewSessionView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // A new card reached (or the previous one back, after an undo).
+    if (oldWidget.state.currentIndex != state.currentIndex) _autoSpeak();
+  }
+
+  @override
+  void dispose() {
+    _speaker.stop();
+    super.dispose();
+  }
+
+  void _autoSpeak() {
+    if (context.read<ProfileCubit>().state.autoSpeak) _speak();
+  }
+
+  void _speak() => _speaker.speak(state.currentCard.front);
 
   void _reveal(BuildContext context) {
     HapticFeedback.selectionClick();
@@ -171,70 +213,51 @@ class _ReviewSessionView extends StatelessWidget {
           child: Stack(
             children: [
               Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 260),
-                  switchInCurve: Curves.easeOutCubic,
-                  switchOutCurve: Curves.easeInCubic,
-                  transitionBuilder: (child, animation) {
-                    final slide = Tween<Offset>(
-                      begin: const Offset(0.08, 0),
-                      end: Offset.zero,
-                    ).animate(animation);
-                    final scale = Tween<double>(
-                      begin: 0.97,
-                      end: 1.0,
-                    ).animate(animation);
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: slide,
-                        child: ScaleTransition(scale: scale, child: child),
+                // Repaints of the progress bar, buttons and cheer pill stay
+                // out of the card's layer, and vice versa.
+                child: RepaintBoundary(
+                  child: _CardEntrance(
+                    key: ValueKey('card-${state.currentIndex}-${card.id}'),
+                    child: _FlipCard(
+                      flipped: state.isAnswerVisible,
+                      front: _CardFace(
+                        card: card,
+                        showAnswer: false,
+                        onTap: () => _reveal(context),
                       ),
-                    );
-                  },
-                  child: TweenAnimationBuilder<double>(
-                    key: ValueKey(card.id),
-                    tween: Tween<double>(end: state.isAnswerVisible ? 1 : 0),
-                    duration: const Duration(milliseconds: 420),
-                    curve: Curves.easeInOutCubic,
-                    builder: (context, value, _) {
-                      // Past the halfway point the back face is showing; it is
-                      // counter-rotated so its text is not mirrored.
-                      final showBack = value > 0.5;
-                      return Transform(
-                        alignment: Alignment.center,
-                        transform: Matrix4.identity()
-                          ..setEntry(3, 2, 0.0012)
-                          ..rotateY(math.pi * value),
-                        child: Transform(
-                          alignment: Alignment.center,
-                          transform: Matrix4.rotationY(showBack ? math.pi : 0),
-                          child: _CardFace(
-                            card: card,
-                            showAnswer: showBack,
-                            onTap: state.isAnswerVisible
-                                ? null
-                                : () => _reveal(context),
-                          ),
-                        ),
-                      );
-                    },
+                      back: _CardFace(
+                        card: card,
+                        showAnswer: true,
+                        onTap: null,
+                      ),
+                    ),
                   ),
+                ),
+              ),
+              Positioned(
+                top: 4,
+                right: 4,
+                child: IconButton(
+                  tooltip: 'Ouvir a frase',
+                  onPressed: _speak,
+                  icon: const Icon(Icons.volume_up_rounded),
                 ),
               ),
               Positioned(
                 top: 12,
                 left: 0,
                 right: 0,
-                child: _CheerBanner(
-                  // One event per card reached; rebuilds (e.g. revealing the
-                  // answer) never replay it.
-                  eventKey: state.currentIndex,
-                  message: FunCopy.sessionCheer(
-                    done: state.currentIndex,
-                    total: state.totalCards,
-                    combo: state.combo,
-                    lastRating: state.lastRating,
+                child: RepaintBoundary(
+                  child: _CheerBanner(
+                    // One event per card reached; rebuilds (e.g. revealing
+                    // the answer) never replay it.
+                    eventKey: state.currentIndex,
+                    message: FunCopy.sessionCheer(
+                      done: state.currentIndex,
+                      total: state.totalCards,
+                      combo: state.combo,
+                      lastRating: state.lastRating,
+                    ),
                   ),
                 ),
               ),
@@ -310,6 +333,129 @@ class _ReviewSessionView extends StatelessWidget {
                 ),
         ),
       ],
+    );
+  }
+}
+
+/// Short slide-and-grow in for each new card. Only a transform animates (no
+/// opacity layer, no rebuild of the card itself), which keeps low-end GPUs
+/// at full frame rate.
+class _CardEntrance extends StatelessWidget {
+  const _CardEntrance({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Transform.translate(
+        offset: Offset((1 - t) * 28, 0),
+        child: Transform.scale(scale: 0.96 + 0.04 * t, child: child),
+      ),
+    );
+  }
+}
+
+/// 3D flip between two prebuilt faces. Each frame only updates a matrix:
+/// the faces are built once and swapped a single time, at the halfway
+/// point, so the card's text and layout are not redone 60 times a second.
+class _FlipCard extends StatelessWidget {
+  const _FlipCard({
+    required this.flipped,
+    required this.front,
+    required this.back,
+  });
+
+  final bool flipped;
+  final Widget front;
+  final Widget back;
+
+  @override
+  Widget build(BuildContext context) {
+    final frontFace = RepaintBoundary(
+      key: const ValueKey('front'),
+      child: front,
+    );
+    final backFace = RepaintBoundary(key: const ValueKey('back'), child: back);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return flipped ? backFace : frontFace;
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: flipped ? 1 : 0),
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeInOutCubic,
+      builder: (context, value, _) {
+        final showBack = value > 0.5;
+        // The back face gets an extra half turn so its text is not mirrored.
+        return Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.identity()
+            ..setEntry(3, 2, 0.0012)
+            ..rotateY(math.pi * value + (showBack ? math.pi : 0)),
+          child: showBack ? backFace : frontFace,
+        );
+      },
+    );
+  }
+}
+
+class _GoalReachedView extends StatelessWidget {
+  const _GoalReachedView({
+    super.key,
+    required this.pending,
+    required this.onExtraRound,
+  });
+
+  final int pending;
+  final VoidCallback onExtraRound;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.flag_rounded,
+              size: 64,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Meta do dia batida!',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              pending == 1
+                  ? 'Ainda tem 1 card na fila. Se estiver no embalo, '
+                        'dá pra fazer uma rodada extra.'
+                  : 'Ainda tem $pending cards na fila. Se estiver no embalo, '
+                        'dá pra fazer uma rodada extra.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.tonalIcon(
+              onPressed: onExtraRound,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Rodada extra'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

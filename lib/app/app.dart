@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/app_shell.dart';
+import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
@@ -25,6 +26,7 @@ class FluentCardsApp extends StatefulWidget {
     this.profileStore,
     this.initialProfile = const ProfileSettings(),
     this.notifier = const NoopReviewNotifier(),
+    this.speaker = const NoopCardSpeaker(),
   });
 
   final FlashcardRepository? repository;
@@ -38,6 +40,9 @@ class FluentCardsApp extends StatefulWidget {
   /// saved theme.
   final ProfileSettings initialProfile;
   final ReviewNotifier notifier;
+
+  /// Reads card phrases aloud; silent when omitted (tests).
+  final CardSpeaker speaker;
 
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
@@ -85,6 +90,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
       providers: [
         RepositoryProvider<FlashcardRepository>.value(value: _repository),
         RepositoryProvider<ReminderScheduler>.value(value: _scheduler),
+        RepositoryProvider<CardSpeaker>.value(value: widget.speaker),
       ],
       child: BlocProvider<ProfileCubit>.value(
         value: _profileCubit,
@@ -109,6 +115,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
                     scheduler: SpacedRepetitionScheduler(
                       clock: clock ?? DateTime.now,
                     ),
+                    dailyGoal: () => _profileCubit.state.dailyGoal,
                   )..loadDueCards(),
                 ),
                 BlocProvider(

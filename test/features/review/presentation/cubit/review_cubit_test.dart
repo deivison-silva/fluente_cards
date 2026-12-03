@@ -731,4 +731,68 @@ void main() {
     expect((state.correctCount, state.againCount), (1, 1));
     expect(state.lastRating, ReviewRating.again);
   });
+
+  group('ReviewCubit daily goal', () {
+    final manyCards = [
+      for (var i = 0; i < 7; i++)
+        Flashcard(
+          id: 'g$i',
+          front: 'Phrase $i',
+          back: 'Frase $i',
+          nextReviewAt: fixedNow,
+        ),
+    ];
+
+    test('a session takes only what is missing to reach the goal', () async {
+      final repository = InMemoryFlashcardRepository(
+        seed: manyCards,
+        clock: () => fixedNow,
+      );
+      await repository.recordReview(
+        cardId: 'other',
+        rating: ReviewRating.good,
+        reviewedAt: fixedNow,
+      );
+      final cubit = ReviewCubit(
+        repository: repository,
+        scheduler: SpacedRepetitionScheduler(clock: () => fixedNow),
+        dailyGoal: () => 5,
+      );
+
+      await cubit.loadDueCards();
+
+      expect((cubit.state as ReviewInProgress).totalCards, 4);
+      await cubit.close();
+    });
+
+    test(
+      'goal met: empty with pending cards, extra round loads a batch',
+      () async {
+        final repository = InMemoryFlashcardRepository(
+          seed: manyCards,
+          clock: () => fixedNow,
+        );
+        for (var i = 0; i < 5; i++) {
+          await repository.recordReview(
+            cardId: 'other',
+            rating: ReviewRating.good,
+            reviewedAt: fixedNow,
+          );
+        }
+        final cubit = ReviewCubit(
+          repository: repository,
+          scheduler: SpacedRepetitionScheduler(clock: () => fixedNow),
+          dailyGoal: () => 5,
+        );
+
+        await cubit.loadDueCards();
+        // No future card: nothing to count down to (no reload loop).
+        expect(cubit.state, const ReviewEmpty(pendingBeyondGoal: 7));
+
+        await cubit.loadDueCards(extra: true);
+        expect((cubit.state as ReviewInProgress).totalCards, 5);
+        await cubit.close();
+      },
+    );
+  });
 }
