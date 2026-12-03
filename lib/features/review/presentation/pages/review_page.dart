@@ -347,10 +347,12 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                 // By ear, the card has its own buttons until it is revealed
                 // (and these would sit on the dictation field).
                 if (mode == ReviewMode.reading || state.isAnswerVisible)
+                  // Side by side along the card's top edge, above its text
+                  // (see _CardFace's top padding), never on it.
                   Positioned(
                     top: 4,
                     right: 4,
-                    child: Column(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _voice == null || _voice == VoiceStatus.ready
@@ -1088,11 +1090,12 @@ class _CardFace extends StatelessWidget {
         // content vertically centered.
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
+            // Room at the top for the speaker buttons over the corner.
+            padding: const EdgeInsets.fromLTRB(24, 52, 24, 24),
             child: ConstrainedBox(
               constraints: BoxConstraints(
                 minHeight: constraints.hasBoundedHeight
-                    ? math.max(0, constraints.maxHeight - 48)
+                    ? math.max(0, constraints.maxHeight - 76)
                     : 0,
               ),
               child: Column(
@@ -1100,11 +1103,7 @@ class _CardFace extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (showAnswer && dictation != null) ...[
-                    // Clear of the speaker buttons in the top corner.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 28),
-                      child: _DictationResultView(dictation!),
-                    ),
+                    _DictationResultView(dictation!),
                     const SizedBox(height: 20),
                   ],
                   Text(

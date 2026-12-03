@@ -1,8 +1,8 @@
 /// Compares what the user typed after hearing a phrase with the phrase
 /// itself, word by word.
 ///
-/// Only listening mistakes count: case, punctuation, contractions
-/// ("I'm" = "I am") and digits ("2" = "two") are not mistakes, and a small
+/// Only listening mistakes count: what sounds the same is the same (case,
+/// punctuation, apostrophes, "I'm" = "I am", "2" = "two"), and a small
 /// typo in a long word is "almost".
 library;
 
@@ -139,67 +139,89 @@ class _Word {
   final String key;
 }
 
-/// Splits into comparable words: contractions and numbers expanded, so
-/// "I'm 2" gives i, am, two (each shown as it was written).
+/// Splits into comparable words. What sounds the same compares the same:
+/// apostrophes are dropped ("it's" = "its"), long forms join into their
+/// contraction ("I am" = "I'm" = "Im", "going to" = "gonna") and numbers
+/// become words ("2" = "two"). Each word keeps how it was written.
 List<_Word> _words(String text) {
-  final out = <_Word>[];
   final raw = text.replaceAll('’', "'").replaceAll('-', ' ');
+  final words = <_Word>[];
   for (final match in RegExp(r"[A-Za-z0-9']+").allMatches(raw)) {
     final shown = match.group(0)!.replaceAll(RegExp(r"^'+|'+$"), '');
     if (shown.isEmpty) continue;
-    final keys = _expand(shown.toLowerCase());
-    for (final key in keys) {
-      out.add(_Word(keys.length == 1 ? shown : (key == 'i' ? 'I' : key), key));
+    var key = shown.toLowerCase().replaceAll("'", '');
+    final number = int.tryParse(key);
+    if (number != null && number < _numbers.length) key = _numbers[number];
+    words.add(_Word(shown, _single[key] ?? key));
+  }
+
+  final out = <_Word>[];
+  for (var i = 0; i < words.length; i++) {
+    final joined = i + 1 < words.length
+        ? _pairs['${words[i].key} ${words[i + 1].key}']
+        : null;
+    if (joined != null) {
+      out.add(_Word('${words[i].shown} ${words[i + 1].shown}', joined));
+      i++;
+    } else {
+      out.add(words[i]);
     }
   }
   return out;
 }
 
-List<String> _expand(String word) {
-  final whole = _contractions[word];
-  if (whole != null) return whole.split(' ');
-  final number = int.tryParse(word);
-  if (number != null && number < _numbers.length) return [_numbers[number]];
-  for (final MapEntry(key: suffix, value: full) in _suffixes.entries) {
-    if (word.endsWith(suffix) && word.length > suffix.length) {
-      return [word.substring(0, word.length - suffix.length), full];
-    }
-  }
-  return [word];
-}
+/// One-word spellings of the same sound.
+const _single = {'cannot': 'cant'};
 
-/// Irregular ones; the regular ones come from [_suffixes].
-const _contractions = {
-  "can't": 'can not',
-  'cannot': 'can not',
-  "won't": 'will not',
-  "shan't": 'shall not',
-  "ain't": 'is not',
-  "let's": 'let us',
-  "y'all": 'you all',
-  'gonna': 'going to',
-  'wanna': 'want to',
-  'gotta': 'got to',
-  // "'s" only after these: elsewhere it is a possessive ("user's").
-  "it's": 'it is',
-  "that's": 'that is',
-  "what's": 'what is',
-  "there's": 'there is',
-  "here's": 'here is',
-  "he's": 'he is',
-  "she's": 'she is',
-  "who's": 'who is',
-  "where's": 'where is',
-  "how's": 'how is',
-};
-
-const _suffixes = {
-  "n't": 'not',
-  "'re": 'are',
-  "'ve": 'have',
-  "'ll": 'will',
-  "'m": 'am',
-  "'d": 'would',
+/// Two words said as one: the key of their contraction, without the
+/// apostrophe.
+final Map<String, String> _pairs = {
+  for (final pronoun in ['i', 'you', 'we', 'they', 'he', 'she']) ...{
+    '$pronoun will': '${pronoun}ll',
+    '$pronoun would': '${pronoun}d',
+    '$pronoun have': '${pronoun}ve',
+  },
+  'i am': 'im',
+  'you are': 'youre',
+  'we are': 'were',
+  'they are': 'theyre',
+  for (final word in [
+    'he',
+    'she',
+    'it',
+    'that',
+    'what',
+    'there',
+    'here',
+    'who',
+    'where',
+    'how',
+  ])
+    '$word is': '${word}s',
+  for (final verb in [
+    'do',
+    'does',
+    'did',
+    'is',
+    'was',
+    'were',
+    'are',
+    'could',
+    'would',
+    'should',
+    'have',
+    'has',
+    'had',
+    'need',
+    'must',
+  ])
+    '$verb not': '${verb}nt',
+  'can not': 'cant',
+  'will not': 'wont',
+  'let us': 'lets',
+  'going to': 'gonna',
+  'want to': 'wanna',
+  'got to': 'gotta',
 };
 
 const _numbers = [

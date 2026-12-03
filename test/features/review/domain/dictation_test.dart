@@ -36,9 +36,29 @@ void main() {
     expect(checkDictation('We don’t know', "we don't know").isPerfect, isTrue);
   });
 
-  test('possessives stay one word', () {
+  test('contractions typed without the apostrophe', () {
+    expect(
+      checkDictation(
+        "I'm looking forward to it",
+        'Im looking forward to it',
+      ).isPerfect,
+      isTrue,
+    );
+    expect(
+      checkDictation(
+        "You're right, I don't know",
+        'youre right i dont know',
+      ).isPerfect,
+      isTrue,
+    );
+    // Same sound, so not a listening mistake.
+    expect(checkDictation("It's here", 'its here').isPerfect, isTrue);
+    expect(marks('We were there', 'we were there'), [c, c, c]);
+  });
+
+  test('possessives sound like plurals', () {
     expect(marks("The user's data", "the user's data"), [c, c, c]);
-    expect(marks("The user's data", 'the users data'), [c, a, c]);
+    expect(marks("The user's data", 'the users data'), [c, c, c]);
   });
 
   test('small typos in long words are "almost"', () {
@@ -67,8 +87,9 @@ void main() {
     expect(result.heard, 0);
   });
 
-  test('expanded words show readably', () {
+  test('words show as written in the phrase', () {
     final words = checkDictation("I'm here", '').words;
-    expect(words.map((w) => w.expected), ['I', 'am', 'here']);
+    expect(words.map((w) => w.expected), ["I'm", 'here']);
+    expect(checkDictation('I am here', '').words.first.expected, 'I am');
   });
 }
