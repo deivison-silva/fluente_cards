@@ -1,6 +1,6 @@
 # Fluent Cards
 
-[![CI](https://github.com/deivison-silva/fluent_cards/actions/workflows/ci.yml/badge.svg)](https://github.com/deivison-silva/fluent_cards/actions/workflows/ci.yml)
+[![CI](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml/badge.svg)](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml)
 
 Aplicativo Flutter offline-first focado em **revisão espaçada (Spaced Repetition)** para prática diária de frases e expressões em inglês — construído com arquitetura `feature-first`, `Cubit` (`flutter_bloc`), persistência local em **SQLite com Drift**, algoritmo SM-2 em Dart puro e testes automatizados rodando em CI.
 
