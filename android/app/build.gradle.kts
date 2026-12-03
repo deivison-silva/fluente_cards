@@ -43,6 +43,29 @@ android {
         versionName = flutter.versionName
     }
 
+    // `flutter build apk --target-platform android-arm64` only filters
+    // Flutter's own libraries; prebuilt ones (ML Kit's translator, ~16 MB per
+    // ABI) would still ship for every ABI. Leave the others out of the APK.
+    // (abiFilters can't do it: the Flutter plugin resets them.)
+    val allAbis = mapOf(
+        "android-arm" to "armeabi-v7a",
+        "android-arm64" to "arm64-v8a",
+        "android-x64" to "x86_64",
+    )
+    val chosenAbis = (project.findProperty("target-platform") as String?)
+        ?.split(",")
+        ?.mapNotNull { allAbis[it.trim()] }
+        .orEmpty()
+    if (chosenAbis.isNotEmpty()) {
+        packaging {
+            jniLibs {
+                (allAbis.values + "x86" - chosenAbis.toSet()).forEach {
+                    excludes += "lib/$it/**"
+                }
+            }
+        }
+    }
+
     signingConfigs {
         if (keystorePropertiesFile.exists()) {
             create("release") {

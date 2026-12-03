@@ -1,7 +1,10 @@
+import 'dart:developer';
+
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_state.dart';
 import 'package:fluent_cards/features/cards/presentation/pages/card_editor_page.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -45,15 +48,40 @@ class _CardsLibraryPageState extends State<CardsLibraryPage> {
       tag: result.tag,
     );
     if (!mounted || !created) return;
+    final learned = await _learnFrom(result);
+    if (!mounted) return;
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('Card adicionado à biblioteca.'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(switch (learned) {
+            LearnOutcome.learned =>
+              'Card adicionado. Guardei sua correção para as próximas '
+                  'traduções.',
+            LearnOutcome.updated =>
+              'Card adicionado. Atualizei sua versão salva dessa frase.',
+            LearnOutcome.none => 'Card adicionado à biblioteca.',
+          }),
+          duration: Duration(seconds: learned == LearnOutcome.none ? 2 : 3),
         ),
       );
+  }
+
+  /// The card is saved; learning the correction is a bonus that must never
+  /// get in its way.
+  Future<LearnOutcome> _learnFrom(CardFormResult result) async {
+    final suggestion = result.suggestion;
+    if (suggestion == null) return LearnOutcome.none;
+    try {
+      return await context.read<PhraseAssistant>().learn(
+        suggestion,
+        finalEnglish: result.front,
+      );
+    } catch (error) {
+      log('FluentCards: failed to learn correction', error: error);
+      return LearnOutcome.none;
+    }
   }
 
   Future<void> _openEditCard(Flashcard card) async {

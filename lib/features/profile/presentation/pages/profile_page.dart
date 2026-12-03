@@ -4,6 +4,8 @@ import 'package:fluent_cards/features/cards/domain/repositories/flashcard_reposi
 import 'package:fluent_cards/features/cards/presentation/widgets/deck_backup_actions.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart';
+import 'package:fluent_cards/features/phrase_assist/presentation/pages/phrase_corrections_page.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:flutter/material.dart';
@@ -44,6 +46,10 @@ class ProfilePage extends StatelessWidget {
                     ),
                     const _VoiceStatusTile(),
                   ],
+                ),
+                const _Section(
+                  title: 'Tradução',
+                  children: [_CorrectionsTile()],
                 ),
                 _Section(
                   title: 'Aparência',
@@ -295,6 +301,58 @@ class _NameDialogState extends State<_NameDialog> {
           child: const Text('Salvar'),
         ),
       ],
+    );
+  }
+}
+
+/// Entry to the user's translation corrections, with how many there are.
+class _CorrectionsTile extends StatefulWidget {
+  const _CorrectionsTile();
+
+  @override
+  State<_CorrectionsTile> createState() => _CorrectionsTileState();
+}
+
+class _CorrectionsTileState extends State<_CorrectionsTile> {
+  late final PhraseAssistant _assistant = context.read<PhraseAssistant>();
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _refresh();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final count = (await _assistant.memory.all()).length;
+      if (mounted) setState(() => _count = count);
+    } catch (_) {
+      // Only decorates the subtitle.
+    }
+  }
+
+  Future<void> _open() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const PhraseCorrectionsPage()),
+    );
+    await _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = _count;
+    return ListTile(
+      leading: const Icon(Icons.spellcheck_rounded),
+      title: const Text('Minhas correções'),
+      subtitle: Text(switch (count) {
+        null => 'Frases que você ensinou ao app.',
+        0 => 'Corrija uma tradução ao criar um card e o app aprende.',
+        1 => '1 frase que você ensinou ao app.',
+        _ => '$count frases que você ensinou ao app.',
+      }),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: _open,
     );
   }
 }

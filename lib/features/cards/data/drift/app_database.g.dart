@@ -1076,12 +1076,391 @@ class AppMetaCompanion extends UpdateCompanion<AppMetaRow> {
   }
 }
 
+class $PhraseCorrectionsTable extends PhraseCorrections
+    with TableInfo<$PhraseCorrectionsTable, PhraseCorrectionRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PhraseCorrectionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _portugueseMeta = const VerificationMeta(
+    'portuguese',
+  );
+  @override
+  late final GeneratedColumn<String> portuguese = GeneratedColumn<String>(
+    'portuguese',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _englishMeta = const VerificationMeta(
+    'english',
+  );
+  @override
+  late final GeneratedColumn<String> english = GeneratedColumn<String>(
+    'english',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _machineEnglishMeta = const VerificationMeta(
+    'machineEnglish',
+  );
+  @override
+  late final GeneratedColumn<String> machineEnglish = GeneratedColumn<String>(
+    'machine_english',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    key,
+    portuguese,
+    english,
+    machineEnglish,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'phrase_corrections';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PhraseCorrectionRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('portuguese')) {
+      context.handle(
+        _portugueseMeta,
+        portuguese.isAcceptableOrUnknown(data['portuguese']!, _portugueseMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_portugueseMeta);
+    }
+    if (data.containsKey('english')) {
+      context.handle(
+        _englishMeta,
+        english.isAcceptableOrUnknown(data['english']!, _englishMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_englishMeta);
+    }
+    if (data.containsKey('machine_english')) {
+      context.handle(
+        _machineEnglishMeta,
+        machineEnglish.isAcceptableOrUnknown(
+          data['machine_english']!,
+          _machineEnglishMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  PhraseCorrectionRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PhraseCorrectionRow(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      portuguese: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}portuguese'],
+      )!,
+      english: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}english'],
+      )!,
+      machineEnglish: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}machine_english'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PhraseCorrectionsTable createAlias(String alias) {
+    return $PhraseCorrectionsTable(attachedDatabase, alias);
+  }
+}
+
+class PhraseCorrectionRow extends DataClass
+    implements Insertable<PhraseCorrectionRow> {
+  final String key;
+  final String portuguese;
+  final String english;
+  final String? machineEnglish;
+  final DateTime updatedAt;
+  const PhraseCorrectionRow({
+    required this.key,
+    required this.portuguese,
+    required this.english,
+    this.machineEnglish,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['portuguese'] = Variable<String>(portuguese);
+    map['english'] = Variable<String>(english);
+    if (!nullToAbsent || machineEnglish != null) {
+      map['machine_english'] = Variable<String>(machineEnglish);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    return map;
+  }
+
+  PhraseCorrectionsCompanion toCompanion(bool nullToAbsent) {
+    return PhraseCorrectionsCompanion(
+      key: Value(key),
+      portuguese: Value(portuguese),
+      english: Value(english),
+      machineEnglish: machineEnglish == null && nullToAbsent
+          ? const Value.absent()
+          : Value(machineEnglish),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PhraseCorrectionRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PhraseCorrectionRow(
+      key: serializer.fromJson<String>(json['key']),
+      portuguese: serializer.fromJson<String>(json['portuguese']),
+      english: serializer.fromJson<String>(json['english']),
+      machineEnglish: serializer.fromJson<String?>(json['machineEnglish']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'portuguese': serializer.toJson<String>(portuguese),
+      'english': serializer.toJson<String>(english),
+      'machineEnglish': serializer.toJson<String?>(machineEnglish),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+    };
+  }
+
+  PhraseCorrectionRow copyWith({
+    String? key,
+    String? portuguese,
+    String? english,
+    Value<String?> machineEnglish = const Value.absent(),
+    DateTime? updatedAt,
+  }) => PhraseCorrectionRow(
+    key: key ?? this.key,
+    portuguese: portuguese ?? this.portuguese,
+    english: english ?? this.english,
+    machineEnglish: machineEnglish.present
+        ? machineEnglish.value
+        : this.machineEnglish,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PhraseCorrectionRow copyWithCompanion(PhraseCorrectionsCompanion data) {
+    return PhraseCorrectionRow(
+      key: data.key.present ? data.key.value : this.key,
+      portuguese: data.portuguese.present
+          ? data.portuguese.value
+          : this.portuguese,
+      english: data.english.present ? data.english.value : this.english,
+      machineEnglish: data.machineEnglish.present
+          ? data.machineEnglish.value
+          : this.machineEnglish,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhraseCorrectionRow(')
+          ..write('key: $key, ')
+          ..write('portuguese: $portuguese, ')
+          ..write('english: $english, ')
+          ..write('machineEnglish: $machineEnglish, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(key, portuguese, english, machineEnglish, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PhraseCorrectionRow &&
+          other.key == this.key &&
+          other.portuguese == this.portuguese &&
+          other.english == this.english &&
+          other.machineEnglish == this.machineEnglish &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PhraseCorrectionsCompanion extends UpdateCompanion<PhraseCorrectionRow> {
+  final Value<String> key;
+  final Value<String> portuguese;
+  final Value<String> english;
+  final Value<String?> machineEnglish;
+  final Value<DateTime> updatedAt;
+  final Value<int> rowid;
+  const PhraseCorrectionsCompanion({
+    this.key = const Value.absent(),
+    this.portuguese = const Value.absent(),
+    this.english = const Value.absent(),
+    this.machineEnglish = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PhraseCorrectionsCompanion.insert({
+    required String key,
+    required String portuguese,
+    required String english,
+    this.machineEnglish = const Value.absent(),
+    required DateTime updatedAt,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       portuguese = Value(portuguese),
+       english = Value(english),
+       updatedAt = Value(updatedAt);
+  static Insertable<PhraseCorrectionRow> custom({
+    Expression<String>? key,
+    Expression<String>? portuguese,
+    Expression<String>? english,
+    Expression<String>? machineEnglish,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (portuguese != null) 'portuguese': portuguese,
+      if (english != null) 'english': english,
+      if (machineEnglish != null) 'machine_english': machineEnglish,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PhraseCorrectionsCompanion copyWith({
+    Value<String>? key,
+    Value<String>? portuguese,
+    Value<String>? english,
+    Value<String?>? machineEnglish,
+    Value<DateTime>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PhraseCorrectionsCompanion(
+      key: key ?? this.key,
+      portuguese: portuguese ?? this.portuguese,
+      english: english ?? this.english,
+      machineEnglish: machineEnglish ?? this.machineEnglish,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (portuguese.present) {
+      map['portuguese'] = Variable<String>(portuguese.value);
+    }
+    if (english.present) {
+      map['english'] = Variable<String>(english.value);
+    }
+    if (machineEnglish.present) {
+      map['machine_english'] = Variable<String>(machineEnglish.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhraseCorrectionsCompanion(')
+          ..write('key: $key, ')
+          ..write('portuguese: $portuguese, ')
+          ..write('english: $english, ')
+          ..write('machineEnglish: $machineEnglish, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $FlashcardsTable flashcards = $FlashcardsTable(this);
   late final $ReviewLogsTable reviewLogs = $ReviewLogsTable(this);
   late final $AppMetaTable appMeta = $AppMetaTable(this);
+  late final $PhraseCorrectionsTable phraseCorrections =
+      $PhraseCorrectionsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1090,6 +1469,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     flashcards,
     reviewLogs,
     appMeta,
+    phraseCorrections,
   ];
 }
 
@@ -1705,6 +2085,234 @@ typedef $$AppMetaTableProcessedTableManager =
       AppMetaRow,
       PrefetchHooks Function()
     >;
+typedef $$PhraseCorrectionsTableCreateCompanionBuilder =
+    PhraseCorrectionsCompanion Function({
+      required String key,
+      required String portuguese,
+      required String english,
+      Value<String?> machineEnglish,
+      required DateTime updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PhraseCorrectionsTableUpdateCompanionBuilder =
+    PhraseCorrectionsCompanion Function({
+      Value<String> key,
+      Value<String> portuguese,
+      Value<String> english,
+      Value<String?> machineEnglish,
+      Value<DateTime> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$PhraseCorrectionsTableFilterComposer
+    extends Composer<_$AppDatabase, $PhraseCorrectionsTable> {
+  $$PhraseCorrectionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get portuguese => $composableBuilder(
+    column: $table.portuguese,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get english => $composableBuilder(
+    column: $table.english,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get machineEnglish => $composableBuilder(
+    column: $table.machineEnglish,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PhraseCorrectionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PhraseCorrectionsTable> {
+  $$PhraseCorrectionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get portuguese => $composableBuilder(
+    column: $table.portuguese,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get english => $composableBuilder(
+    column: $table.english,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get machineEnglish => $composableBuilder(
+    column: $table.machineEnglish,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PhraseCorrectionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PhraseCorrectionsTable> {
+  $$PhraseCorrectionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get portuguese => $composableBuilder(
+    column: $table.portuguese,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get english =>
+      $composableBuilder(column: $table.english, builder: (column) => column);
+
+  GeneratedColumn<String> get machineEnglish => $composableBuilder(
+    column: $table.machineEnglish,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$PhraseCorrectionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PhraseCorrectionsTable,
+          PhraseCorrectionRow,
+          $$PhraseCorrectionsTableFilterComposer,
+          $$PhraseCorrectionsTableOrderingComposer,
+          $$PhraseCorrectionsTableAnnotationComposer,
+          $$PhraseCorrectionsTableCreateCompanionBuilder,
+          $$PhraseCorrectionsTableUpdateCompanionBuilder,
+          (
+            PhraseCorrectionRow,
+            BaseReferences<
+              _$AppDatabase,
+              $PhraseCorrectionsTable,
+              PhraseCorrectionRow
+            >,
+          ),
+          PhraseCorrectionRow,
+          PrefetchHooks Function()
+        > {
+  $$PhraseCorrectionsTableTableManager(
+    _$AppDatabase db,
+    $PhraseCorrectionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PhraseCorrectionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PhraseCorrectionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PhraseCorrectionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> key = const Value.absent(),
+                Value<String> portuguese = const Value.absent(),
+                Value<String> english = const Value.absent(),
+                Value<String?> machineEnglish = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhraseCorrectionsCompanion(
+                key: key,
+                portuguese: portuguese,
+                english: english,
+                machineEnglish: machineEnglish,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String key,
+                required String portuguese,
+                required String english,
+                Value<String?> machineEnglish = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PhraseCorrectionsCompanion.insert(
+                key: key,
+                portuguese: portuguese,
+                english: english,
+                machineEnglish: machineEnglish,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PhraseCorrectionsTable, PhraseCorrectionRow>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $PhraseCorrectionsTable,
+                    PhraseCorrectionRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PhraseCorrectionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PhraseCorrectionsTable,
+      PhraseCorrectionRow,
+      $$PhraseCorrectionsTableFilterComposer,
+      $$PhraseCorrectionsTableOrderingComposer,
+      $$PhraseCorrectionsTableAnnotationComposer,
+      $$PhraseCorrectionsTableCreateCompanionBuilder,
+      $$PhraseCorrectionsTableUpdateCompanionBuilder,
+      (
+        PhraseCorrectionRow,
+        BaseReferences<
+          _$AppDatabase,
+          $PhraseCorrectionsTable,
+          PhraseCorrectionRow
+        >,
+      ),
+      PhraseCorrectionRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1715,4 +2323,6 @@ class $AppDatabaseManager {
       $$ReviewLogsTableTableManager(_db, _db.reviewLogs);
   $$AppMetaTableTableManager get appMeta =>
       $$AppMetaTableTableManager(_db, _db.appMeta);
+  $$PhraseCorrectionsTableTableManager get phraseCorrections =>
+      $$PhraseCorrectionsTableTableManager(_db, _db.phraseCorrections);
 }

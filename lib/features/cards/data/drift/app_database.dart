@@ -44,12 +44,26 @@ class AppMeta extends Table {
   Set<Column> get primaryKey => {key};
 }
 
-@DriftDatabase(tables: [Flashcards, ReviewLogs, AppMeta])
+/// The user's corrections of machine translations (phrase_assist), looked
+/// up by the comparison key of the Portuguese phrase.
+@DataClassName('PhraseCorrectionRow')
+class PhraseCorrections extends Table {
+  TextColumn get key => text()();
+  TextColumn get portuguese => text()();
+  TextColumn get english => text()();
+  TextColumn get machineEnglish => text().nullable()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+@DriftDatabase(tables: [Flashcards, ReviewLogs, AppMeta, PhraseCorrections])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   static const String starterDeckSeededKey = 'starter_deck_seeded';
 
@@ -67,6 +81,9 @@ class AppDatabase extends _$AppDatabase {
         // Databases created before v3 were already seeded on first launch;
         // mark them so a user who deleted every card doesn't get it back.
         await _markStarterDeckSeeded();
+      }
+      if (from < 4) {
+        await m.createTable(phraseCorrections);
       }
     },
   );

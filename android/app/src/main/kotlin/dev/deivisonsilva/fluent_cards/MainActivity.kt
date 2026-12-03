@@ -23,6 +23,13 @@ class MainActivity : FlutterActivity() {
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
                 )
+                // This app's own page: permissions (microphone) live there.
+                "openAppSettings" -> listOf(
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", packageName, null),
+                    ),
+                )
                 "openBatterySettings" -> listOf(
                     Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
                 )

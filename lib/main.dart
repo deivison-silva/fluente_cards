@@ -1,5 +1,8 @@
 import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/speech/speech_input.dart';
+import 'package:fluent_cards/features/phrase_assist/data/drift_phrase_memory.dart';
+import 'package:fluent_cards/features/phrase_assist/data/mlkit_phrase_translator.dart';
 import 'package:fluent_cards/features/cards/data/drift/app_database.dart';
 import 'package:fluent_cards/features/cards/data/drift/drift_flashcard_repository.dart';
 import 'package:fluent_cards/features/notifications/data/local_review_notifier.dart';
@@ -21,6 +24,9 @@ Future<void> main() async {
       initialProfile: await profileStore.load(),
       notifier: LocalReviewNotifier(),
       speaker: DeviceCardSpeaker(),
+      speechInput: DeviceSpeechInput(),
+      translator: MlKitPhraseTranslator(),
+      phraseMemory: DriftPhraseMemory(database),
     ),
   );
 }

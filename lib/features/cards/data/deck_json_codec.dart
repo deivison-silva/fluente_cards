@@ -4,6 +4,7 @@ import 'package:fluent_cards/features/cards/data/card_id_generator.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/entities/review_log.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
 
 class ImportedFlashcard {
   const ImportedFlashcard({
@@ -15,24 +16,31 @@ class ImportedFlashcard {
   final bool hasSchedulingData;
 }
 
-/// Cards and review history read from a deck backup.
+/// Cards, review history and translation corrections read from a backup.
 class DecodedDeck {
-  const DecodedDeck({required this.entries, required this.reviews});
+  const DecodedDeck({
+    required this.entries,
+    required this.reviews,
+    this.corrections = const [],
+  });
 
   final List<ImportedFlashcard> entries;
   final List<ReviewLog> reviews;
+  final List<PhraseCorrection> corrections;
 }
 
 /// Pure Dart JSON codec for offline deck backup and restore.
 ///
 /// Format v2 adds the review history (`reviews`), so the streak survives a
-/// restore. v1 files and bare card lists are still accepted.
+/// restore; v3 adds the user's translation corrections (`corrections`).
+/// Older files and bare card lists are still accepted.
 abstract final class DeckJsonCodec {
-  static const int currentFormatVersion = 2;
+  static const int currentFormatVersion = 3;
 
   static String encode(
     List<Flashcard> cards, {
     List<ReviewLog> reviews = const [],
+    List<PhraseCorrection> corrections = const [],
     DateTime? exportedAt,
   }) {
     final payload = {
@@ -62,6 +70,17 @@ abstract final class DeckJsonCodec {
             review.cardId,
             review.rating.name,
             review.reviewedAt.millisecondsSinceEpoch ~/ 1000,
+          ],
+      ],
+      // [portuguese, english, machineEnglish or null, epoch seconds]; the
+      // lookup key is derived again on import, so key rules can evolve.
+      'corrections': [
+        for (final correction in corrections)
+          [
+            correction.portuguese,
+            correction.english,
+            correction.machineEnglish,
+            correction.updatedAt.millisecondsSinceEpoch ~/ 1000,
           ],
       ],
     };
@@ -108,6 +127,7 @@ abstract final class DeckJsonCodec {
 
     final List<Object?> rawCards;
     var rawReviews = const <Object?>[];
+    var rawCorrections = const <Object?>[];
     if (decoded is Map<String, Object?> && decoded['cards'] is List<Object?>) {
       final version = decoded['version'];
       if (version is num && version > currentFormatVersion) {
@@ -123,6 +143,13 @@ abstract final class DeckJsonCodec {
         rawReviews = reviews;
       } else if (reviews != null) {
         throw const FormatException('Campo "reviews" inválido no JSON.');
+      }
+
+      final corrections = decoded['corrections'];
+      if (corrections is List<Object?>) {
+        rawCorrections = corrections;
+      } else if (corrections != null) {
+        throw const FormatException('Campo "corrections" inválido no JSON.');
       }
     } else if (decoded is List<Object?>) {
       rawCards = decoded;
@@ -143,6 +170,10 @@ abstract final class DeckJsonCodec {
       reviews: List<ReviewLog>.unmodifiable([
         for (var i = 0; i < rawReviews.length; i++)
           _decodeReview(rawReviews[i], i + 1),
+      ]),
+      corrections: List<PhraseCorrection>.unmodifiable([
+        for (var i = 0; i < rawCorrections.length; i++)
+          _decodeCorrection(rawCorrections[i], i + 1),
       ]),
     );
   }
@@ -233,5 +264,25 @@ abstract final class DeckJsonCodec {
       }
     }
     throw FormatException('Revisão #$number inválida no JSON.');
+  }
+
+  /// Reads a `[portuguese, english, machineEnglish?, epochSeconds]` row.
+  static PhraseCorrection _decodeCorrection(Object? item, int number) {
+    if (item
+        case [
+          final String portuguese,
+          final String english,
+          final String? machineEnglish,
+          final int seconds,
+        ]
+        when portuguese.trim().isNotEmpty && english.trim().isNotEmpty) {
+      return PhraseCorrection.create(
+        portuguese: portuguese,
+        english: english,
+        machineEnglish: machineEnglish,
+        updatedAt: DateTime.fromMillisecondsSinceEpoch(seconds * 1000),
+      );
+    }
+    throw FormatException('Correção #$number inválida no JSON.');
   }
 }

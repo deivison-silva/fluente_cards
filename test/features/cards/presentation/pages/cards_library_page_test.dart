@@ -58,6 +58,8 @@ void main() {
         'Trabalho',
       );
 
+      // The Portuguese panel sits above the form: scroll to the button.
+      await tester.ensureVisible(find.text('Criar card'));
       await tester.tap(find.text('Criar card'));
       await tester.pumpAndSettle();
 

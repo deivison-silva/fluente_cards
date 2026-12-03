@@ -58,7 +58,14 @@ Future<void> importDeckFromDialog(BuildContext context) async {
     1 => ' e 1 revisão adicionada ao histórico',
     final count => ' e $count revisões adicionadas ao histórico',
   };
-  messenger.showSnackBar(SnackBar(content: Text('$cardsText$reviewsText.')));
+  final correctionsText = switch (result.corrections) {
+    0 => '',
+    1 => ' 1 correção de tradução restaurada.',
+    final count => ' $count correções de tradução restauradas.',
+  };
+  messenger.showSnackBar(
+    SnackBar(content: Text('$cardsText$reviewsText.$correctionsText')),
+  );
 }
 
 /// Pastes a backup into the field, or imports it straight from the clipboard.

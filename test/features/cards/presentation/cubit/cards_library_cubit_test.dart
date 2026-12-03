@@ -8,6 +8,7 @@ import 'package:fluent_cards/features/cards/domain/repositories/flashcard_reposi
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_state.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _FailingLoadRepository implements FlashcardRepository {
@@ -432,10 +433,42 @@ void main() {
         final first = await targetCubit.importDeckJson(backup!);
         final again = await targetCubit.importDeckJson(backup);
 
-        expect(first, (cards: 1, reviews: 2));
-        expect(again, (cards: 1, reviews: 0));
+        expect(first, (cards: 1, reviews: 2, corrections: 0));
+        expect(again, (cards: 1, reviews: 0, corrections: 0));
         expect(await target.getReviewLogs(), await source.getReviewLogs());
       },
     );
+  });
+
+  test('backup carries the translation corrections across devices', () async {
+    final fixedNow = DateTime(2026, 12, 3, 12);
+    final sourceMemory = InMemoryPhraseMemory([
+      PhraseCorrection.create(
+        portuguese: 'tô de boa',
+        english: "I'm good",
+        updatedAt: DateTime(2026, 12, 3, 10),
+      ),
+    ]);
+    final source = CardsLibraryCubit(
+      repository: InMemoryFlashcardRepository(seed: [], clock: () => fixedNow),
+      phraseMemory: sourceMemory,
+      clock: () => fixedNow,
+    );
+    addTearDown(source.close);
+    final json = (await source.exportDeckJson())!;
+
+    final targetMemory = InMemoryPhraseMemory();
+    final target = CardsLibraryCubit(
+      repository: InMemoryFlashcardRepository(seed: [], clock: () => fixedNow),
+      phraseMemory: targetMemory,
+      clock: () => fixedNow,
+    );
+    addTearDown(target.close);
+    await target.loadCards();
+
+    expect((await target.importDeckJson(json))?.corrections, 1);
+    expect((await targetMemory.all()).single.english, "I'm good");
+    // Importing the same backup again changes nothing.
+    expect((await target.importDeckJson(json))?.corrections, 0);
   });
 }

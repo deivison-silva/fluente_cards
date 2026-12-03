@@ -1,7 +1,11 @@
 import 'package:fluent_cards/app/app_shell.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_translator.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
@@ -27,6 +31,9 @@ class FluentCardsApp extends StatefulWidget {
     this.initialProfile = const ProfileSettings(),
     this.notifier = const NoopReviewNotifier(),
     this.speaker = const NoopCardSpeaker(),
+    this.speechInput = const NoopSpeechInput(),
+    this.translator = const UnavailablePhraseTranslator(),
+    this.phraseMemory,
   });
 
   final FlashcardRepository? repository;
@@ -44,6 +51,14 @@ class FluentCardsApp extends StatefulWidget {
   /// Reads card phrases aloud; silent when omitted (tests).
   final CardSpeaker speaker;
 
+  /// Dictation and Portuguese → English translation for new cards; both
+  /// unavailable when omitted (tests).
+  final SpeechInput speechInput;
+  final PhraseTranslator translator;
+
+  /// The user's translation corrections; in memory when omitted (tests).
+  final PhraseMemory? phraseMemory;
+
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
 }
@@ -52,6 +67,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
   late final FlashcardRepository _repository;
   late final ReminderScheduler _scheduler;
   late final ProfileCubit _profileCubit;
+  late final PhraseAssistant _phraseAssistant;
 
   @override
   void initState() {
@@ -70,6 +86,11 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
       scheduler: _scheduler,
       notifier: widget.notifier,
       initial: widget.initialProfile,
+    );
+    _phraseAssistant = PhraseAssistant(
+      translator: widget.translator,
+      memory: widget.phraseMemory ?? InMemoryPhraseMemory(),
+      clock: widget.clock,
     );
     // Cards may have become due while the app was closed, and a reboot can
     // have dropped the pending alarm.
@@ -91,6 +112,8 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
         RepositoryProvider<FlashcardRepository>.value(value: _repository),
         RepositoryProvider<ReminderScheduler>.value(value: _scheduler),
         RepositoryProvider<CardSpeaker>.value(value: widget.speaker),
+        RepositoryProvider<SpeechInput>.value(value: widget.speechInput),
+        RepositoryProvider<PhraseAssistant>.value(value: _phraseAssistant),
       ],
       child: BlocProvider<ProfileCubit>.value(
         value: _profileCubit,
@@ -121,6 +144,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
                 BlocProvider(
                   create: (context) => CardsLibraryCubit(
                     repository: context.read<FlashcardRepository>(),
+                    phraseMemory: _phraseAssistant.memory,
                     clock: clock,
                   )..loadCards(),
                 ),

@@ -2,6 +2,7 @@ import 'package:fluent_cards/features/cards/data/deck_json_codec.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/entities/review_log.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -102,8 +103,61 @@ void main() {
         formatError('Revisão #1 inválida no JSON.'),
       );
       expect(
-        () => DeckJsonCodec.decodeBackup('{"version": 3, "cards": []}'),
+        () => DeckJsonCodec.decodeBackup('{"version": 4, "cards": []}'),
         throwsA(isA<FormatException>()),
+      );
+    });
+
+    test('v3 round trip keeps the translation corrections', () {
+      final corrections = [
+        PhraseCorrection.create(
+          portuguese: 'tô de boa',
+          english: "I'm good",
+          machineEnglish: 'I am of good',
+          updatedAt: DateTime(2026, 12, 3, 10),
+        ),
+        PhraseCorrection.create(
+          portuguese: 'pode crer',
+          english: 'you bet',
+          updatedAt: DateTime(2026, 12, 3, 11),
+        ),
+      ];
+      final json = DeckJsonCodec.encode(
+        const [],
+        corrections: corrections,
+        exportedAt: fixedNow,
+      );
+      expect(json, contains('"version":3'));
+
+      final decoded = DeckJsonCodec.decodeBackup(json);
+      expect(decoded.corrections, corrections);
+      // The key is derived again, from the standard form.
+      expect(
+        decoded.corrections.first.key,
+        PhraseCorrection.keyFor('estou de boa'),
+      );
+    });
+
+    test('backups without corrections (v2) decode with none', () {
+      final decoded = DeckJsonCodec.decodeBackup(
+        '{"version": 2, "cards": [], "reviews": []}',
+      );
+      expect(decoded.corrections, isEmpty);
+    });
+
+    test('rejects malformed corrections, naming the row', () {
+      expect(
+        () => DeckJsonCodec.decodeBackup(
+          '{"version": 3, "cards": [], "corrections": {}}',
+        ),
+        formatError('Campo "corrections" inválido no JSON.'),
+      );
+      expect(
+        () => DeckJsonCodec.decodeBackup(
+          '{"version": 3, "cards": [], '
+          '"corrections": [["ok", "fine", null, 1], ["", "x", null, 1]]}',
+        ),
+        formatError('Correção #2 inválida no JSON.'),
       );
     });
   });
