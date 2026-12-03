@@ -137,6 +137,8 @@ String _ipaVowel(Phone p) {
 
 String _ipaConsonant(Phone p) => switch (p.symbol) {
   'CH' => 'tʃ',
+  // The American "t" between vowels ("water"): a quick tap.
+  'DX' => 'ɾ',
   'DH' => 'ð',
   'G' => 'ɡ',
   'HH' => 'h',
@@ -211,6 +213,8 @@ String _ptVowel(Phone p) => switch (p.symbol) {
 
 String _ptConsonant(Phone p) => switch (p.symbol) {
   'CH' => 'tch',
+  // Same tap as the "r" in "caro".
+  'DX' => 'r',
   'DH' => 'dh',
   'HH' => 'rr',
   'JH' => 'dj',

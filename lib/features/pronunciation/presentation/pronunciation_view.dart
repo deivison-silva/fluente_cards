@@ -85,6 +85,10 @@ class _PronunciationViewState extends State<PronunciationView> {
                     letterSpacing: 0.3,
                   ),
                 ),
+                if (pronunciation.tips.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  _SpeechTips(pronunciation.tips, centered: centered),
+                ],
                 if (unknown.isNotEmpty) ...[
                   const SizedBox(height: 4),
                   Text(
@@ -187,9 +191,86 @@ Future<void> showPronunciationLegend(BuildContext context) {
             row('dh', 'igual, mas vibrando a garganta: this'),
             row('ng', 'som nasal no fundo, sem pronunciar o "g": sing'),
             row('t, d', 'antes de "i" não viram "tchi"/"dji": tip, did'),
+            heading('Na fala rápida'),
+            Text(
+              'Como a frase soa na velocidade normal, quando as palavras se '
+              'juntam. É isso que faz o inglês parecer rápido demais.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            row(
+              'wanna',
+              'want to; também gonna (going to), lemme (let me), '
+                  'couldja (could you), kinda (kind of)…',
+            ),
+            row(
+              't → r',
+              'no americano, o t entre vogais soa como o r de '
+                  '"caro": water → WÓ-râr, get it → gué-rit',
+            ),
           ],
         ),
       );
     },
   );
+}
+
+/// "Na fala rápida": each tip as written → as it sounds.
+class _SpeechTips extends StatelessWidget {
+  const _SpeechTips(this.tips, {required this.centered});
+
+  final List<SpeechTip> tips;
+  final bool centered;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: centered
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Na fala rápida',
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: centered ? WrapAlignment.center : WrapAlignment.start,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final tip in tips)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: '${tip.written} → '),
+                      TextSpan(
+                        text: tip.sounds,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

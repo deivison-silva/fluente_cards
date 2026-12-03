@@ -1,4 +1,8 @@
 import 'package:fluent_cards/features/pronunciation/domain/arpabet.dart';
+import 'package:fluent_cards/features/pronunciation/domain/connected_speech.dart';
+
+export 'package:fluent_cards/features/pronunciation/domain/connected_speech.dart'
+    show SpeechTip;
 
 /// Word → ARPAbet phones (e.g. `tired` → `T AY1 ER0 D`).
 abstract interface class PronunciationLexicon {
@@ -22,6 +26,7 @@ class Pronunciation {
     required this.reading,
     required this.unknownWords,
     required this.knownWordCount,
+    this.tips = const [],
   });
 
   /// IPA without the slashes: "aɪ æm ˈtaɪɚd".
@@ -36,6 +41,10 @@ class Pronunciation {
 
   /// Words that were transcribed.
   final int knownWordCount;
+
+  /// How parts of the phrase sound at natural speed ("want to" →
+  /// "wanna"); empty when nothing changes.
+  final List<SpeechTip> tips;
 
   /// Nothing in the phrase could be transcribed.
   bool get isEmpty => knownWordCount == 0;
@@ -73,6 +82,7 @@ Pronunciation transcribe(String english, PronunciationLexicon lexicon) {
   final ipa = <String>[];
   final reading = <String>[];
   final unknown = <String>[];
+  final spoken = <SpokenWord>[];
 
   for (var i = 0; i < matches.length; i++) {
     final match = matches[i];
@@ -89,6 +99,7 @@ Pronunciation transcribe(String english, PronunciationLexicon lexicon) {
       unknown.add(written);
       ipa.add(written);
       reading.add(written);
+      spoken.add(SpokenWord(written, null, endsPhrase: endsPhrase));
       continue;
     }
     if (!endsPhrase && matches.length > 1) {
@@ -106,6 +117,7 @@ Pronunciation transcribe(String english, PronunciationLexicon lexicon) {
     final parsed = parsePhones(phones);
     ipa.add(toIpa(parsed));
     reading.add(toBrazilianReading(parsed));
+    spoken.add(SpokenWord(written, parsed, endsPhrase: endsPhrase));
   }
 
   return Pronunciation(
@@ -113,6 +125,7 @@ Pronunciation transcribe(String english, PronunciationLexicon lexicon) {
     reading: reading.join(' '),
     unknownWords: unknown,
     knownWordCount: matches.length - unknown.length,
+    tips: findConnectedSpeech(spoken),
   );
 }
 

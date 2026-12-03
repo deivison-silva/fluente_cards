@@ -16,6 +16,9 @@ PronunciationService _service() => PronunciationService(
     'i': 'AY1',
     'am': 'AE1 M',
     'tired': 'T AY1 ER0 D',
+    'want': 'W AA1 N T',
+    'to': 'T UW1',
+    'go': 'G OW1',
   }),
 );
 
@@ -76,5 +79,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(SelectableText), findsNothing);
     expect(find.byTooltip('Como ler a pronúncia'), findsNothing);
+  });
+
+  testWidgets('shows how it sounds at natural speed', (tester) async {
+    await tester.pumpWidget(
+      _host(_service(), const PronunciationView('I want to go')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Na fala rápida'), findsOneWidget);
+    expect(find.text('want to → wanna'), findsOneWidget);
   });
 }
