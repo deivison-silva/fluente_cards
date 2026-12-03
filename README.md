@@ -8,11 +8,13 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 
 ## Telas
 
-| Início | Revisar | Biblioteca |
+| Início | Revisão (verso, com pronúncia) | Biblioteca |
 | :---: | :---: | :---: |
-| ![Tela Início](docs/screenshots/01-home.png) | ![Tela Revisar](docs/screenshots/02-review.png) | ![Tela Biblioteca](docs/screenshots/03-library.png) |
+| ![Tela Início](docs/screenshots/01-home.png) | ![Verso do card com IPA, leitura aproximada e tradução](docs/screenshots/02-review.png) | ![Tela Biblioteca](docs/screenshots/03-library.png) |
 
-> As capturas são da V1. A revisão hoje tem os modos Escuta e Ditado e mostra a pronúncia no verso do card.
+| Modo Escuta | Modo Ditado | Novo card |
+| :---: | :---: | :---: |
+| ![Card com o texto escondido e botões para ouvir de novo ou devagar](docs/screenshots/04-listening.png) | ![Resultado do ditado palavra por palavra](docs/screenshots/05-dictation.png) | ![Frase traduzida do português, com pronúncia e fala rápida](docs/screenshots/06-new-card.png) |
 
 ## Funcionalidades
 
@@ -34,7 +36,7 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 - **Três modos:**
   - **Leitura:** a frase aparece no card.
   - **Escuta:** a frase toca com o texto escondido.
-  - **Ditado:** você escreve o que ouviu e o app confere palavra por palavra (acertou, quase, errou ou faltou). Não contam como erro maiúsculas, pontuação, contrações ("I'm" = "I am") nem números ("2" = "two").
+  - **Ditado:** você escreve o que ouviu e o app confere palavra por palavra (acertou, quase, errou ou faltou). O que soa igual conta igual: maiúsculas, pontuação, apóstrofos ("Im", "its"), contrações ("I'm" = "I am") e números ("2" = "two") não são erros.
 - **Voz em inglês** do próprio aparelho, com três velocidades (Devagar, Calma, Natural) e um botão "ouvir devagar" em todo card. Se o celular não tem voz em inglês, o app explica como instalar.
 - **Desfazer avaliação,** sequência de dias, combos, mensagens de incentivo e confete ao concluir.
 
@@ -88,7 +90,8 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **Fala rápida conservadora:** "going to" só vira "gonna" antes de um verbo ("going to the store" não vira), uma pausa desfaz a redução e há no máximo 5 dicas por frase. A linha principal do IPA continua igual à do dicionário.
 
 **Revisão**
-- **Ditado tolerante:** o alinhamento palavra a palavra usa distância de edição com custos graduados, para que um erro de digitação ("trough") não conte como erro de escuta. O corretor do teclado fica desligado no campo, para não "corrigir" inglês para português.
+- **Ditado que corrige a escuta, não a ortografia:** os dois lados são normalizados pelo som. O apóstrofo cai, as formas longas se juntam na contração ("I am" = "I'm" = "Im", "going to" = "gonna") e números viram palavras, então "its" e "it's" contam igual. O alinhamento palavra a palavra usa distância de edição com custos graduados, para que um erro de digitação ("trough") seja "quase" e não erro. O corretor do teclado fica desligado no campo, para não "corrigir" inglês para português.
+- **Botões de voz acima do texto:** o alto-falante e o "ouvir devagar" ficam lado a lado na borda de cima do card, que reserva esse espaço, para nunca cobrirem frases longas.
 - **Animações para celular fraco:** a referência é um Galaxy A12. O giro do card só anima uma matriz entre duas faces prontas. O confete tem camada própria (`RepaintBoundary`), redesenha sem reconstruir widgets e começa depois da entrada da tela. Tudo respeita a opção do sistema de reduzir animações.
 
 **Backup**
@@ -109,6 +112,7 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **1.5.0:** cards criados por ditado em português com tradução offline e memória de correções (`schemaVersion: 4`), pronúncia em IPA e leitura aproximada, confete fluido em celulares fracos.
 - **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
 - **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
+- **1.7.1:** o ditado aceita o que soa igual ("Im", "its", "dont"), e os botões de voz deixaram de cobrir frases longas. Capturas de tela atualizadas.
 
 **Próximos passos (publicação na Play Store, adiada por enquanto):**
 - primeiro uso guiado;
@@ -128,10 +132,12 @@ flutter run
 
 ## Qualidade, testes e CI
 
-O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **293 testes**, cobrindo:
+O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **294 testes**, cobrindo:
 - **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida e português informal.
 - **Dados:** `DeckJsonCodec`, repositórios em memória e Drift, memória de correções, o dicionário de pronúncia embutido e o backup automático (rotação de 7 dias, falhas e perda de acesso à pasta).
 - **Telas:** Início, revisão (voz, modos Escuta e Ditado), biblioteca, editor com tradução, Perfil, pronúncia e confete.
+
+As capturas são do emulador (320×640), com a barra de status padronizada.
 
 ```bash
 dart run build_runner build
