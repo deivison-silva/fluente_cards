@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/app/widgets/confetti_burst.dart';
@@ -1030,6 +1031,8 @@ class _CardFace extends StatelessWidget {
                     ),
                   ),
                   if (showAnswer) ...[
+                    const SizedBox(height: 12),
+                    PronunciationView(card.front),
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Divider(),

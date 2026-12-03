@@ -14,6 +14,7 @@ import 'package:fluent_cards/features/notifications/data/reminding_flashcard_rep
 import 'package:fluent_cards/features/notifications/domain/reminder_scheduler.dart';
 import 'package:fluent_cards/features/notifications/domain/review_notifier.dart';
 import 'package:fluent_cards/features/profile/data/in_memory_profile_store.dart';
+import 'package:fluent_cards/features/pronunciation/domain/pronunciation.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/domain/profile_store.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
@@ -34,6 +35,7 @@ class FluentCardsApp extends StatefulWidget {
     this.speechInput = const NoopSpeechInput(),
     this.translator = const UnavailablePhraseTranslator(),
     this.phraseMemory,
+    this.pronunciation,
   });
 
   final FlashcardRepository? repository;
@@ -59,6 +61,10 @@ class FluentCardsApp extends StatefulWidget {
   /// The user's translation corrections; in memory when omitted (tests).
   final PhraseMemory? phraseMemory;
 
+  /// IPA and Brazilian reading of the English phrases; none when omitted
+  /// (tests).
+  final PronunciationService? pronunciation;
+
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
 }
@@ -68,6 +74,8 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
   late final ReminderScheduler _scheduler;
   late final ProfileCubit _profileCubit;
   late final PhraseAssistant _phraseAssistant;
+  late final PronunciationService _pronunciation =
+      widget.pronunciation ?? PronunciationService.unavailable();
 
   @override
   void initState() {
@@ -114,6 +122,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
         RepositoryProvider<CardSpeaker>.value(value: widget.speaker),
         RepositoryProvider<SpeechInput>.value(value: widget.speechInput),
         RepositoryProvider<PhraseAssistant>.value(value: _phraseAssistant),
+        RepositoryProvider<PronunciationService>.value(value: _pronunciation),
       ],
       child: BlocProvider<ProfileCubit>.value(
         value: _profileCubit,

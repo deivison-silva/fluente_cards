@@ -8,6 +8,7 @@ import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart
 import 'package:fluent_cards/features/phrase_assist/presentation/pages/phrase_corrections_page.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -45,6 +46,15 @@ class ProfilePage extends StatelessWidget {
                           context.read<ProfileCubit>().setAutoSpeak(value),
                     ),
                     const _VoiceStatusTile(),
+                    ListTile(
+                      leading: const Icon(Icons.record_voice_over_outlined),
+                      title: const Text('Como ler a pronúncia'),
+                      subtitle: const Text(
+                        'O que significam o IPA e a leitura aproximada no '
+                        'verso dos cards.',
+                      ),
+                      onTap: () => showPronunciationLegend(context),
+                    ),
                   ],
                 ),
                 const _Section(
@@ -60,6 +70,23 @@ class ProfilePage extends StatelessWidget {
                   children: [_NotificationsTile(settings: settings)],
                 ),
                 const _Section(title: 'Dados', children: [_BackupTile()]),
+                _Section(
+                  title: 'Sobre',
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.info_outline_rounded),
+                      title: const Text('Licenças'),
+                      subtitle: const Text(
+                        'Inclui o dicionário de pronúncia CMU (Carnegie '
+                        'Mellon University).',
+                      ),
+                      onTap: () => showLicensePage(
+                        context: context,
+                        applicationName: 'Fluent Cards',
+                      ),
+                    ),
+                  ],
+                ),
               ],
             );
           },
