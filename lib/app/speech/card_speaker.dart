@@ -25,9 +25,10 @@ abstract interface class CardSpeaker {
   /// [refresh] after the user may have changed something in the settings.
   Future<VoiceStatus> checkVoice({bool refresh = false});
 
-  /// Reads [text] aloud. Returns `false` when there is no usable voice, so
-  /// the caller can guide the user instead of staying silent.
-  Future<bool> speak(String text);
+  /// Reads [text] aloud, at [rate] when given (0.5 is the engine's normal
+  /// speed; see `VoicePace`). Returns `false` when there is no usable
+  /// voice, so the caller can guide the user instead of staying silent.
+  Future<bool> speak(String text, {double? rate});
 
   Future<void> stop();
 
@@ -46,7 +47,7 @@ class NoopCardSpeaker implements CardSpeaker {
       VoiceStatus.ready;
 
   @override
-  Future<bool> speak(String text) async => true;
+  Future<bool> speak(String text, {double? rate}) async => true;
 
   @override
   Future<void> stop() async {}
@@ -68,6 +69,11 @@ class DeviceCardSpeaker implements CardSpeaker {
   final MethodChannel _system;
   Future<VoiceStatus>? _status;
   Future<void>? _setup;
+
+  /// A bit slower than the engine's default: easier to follow while
+  /// learning. Used when [speak] gets no rate.
+  static const _defaultRate = 0.45;
+  double? _rate;
 
   /// Some engines (or a missing one) never answer; don't hang the UI.
   static const _timeout = Duration(seconds: 5);
@@ -134,19 +140,25 @@ class DeviceCardSpeaker implements CardSpeaker {
   }
 
   Future<void> _configure() => _setup ??= () async {
-    // A bit slower than the default: easier to follow while learning.
-    await _tts.setSpeechRate(0.45);
+    await _setRate(_defaultRate);
     await _tts.setPitch(1.0);
     await _tts.awaitSpeakCompletion(false);
   }();
 
+  Future<void> _setRate(double rate) async {
+    if (rate == _rate) return;
+    await _tts.setSpeechRate(rate);
+    _rate = rate;
+  }
+
   @override
-  Future<bool> speak(String text) async {
+  Future<bool> speak(String text, {double? rate}) async {
     final phrase = text.trim();
     if (phrase.isEmpty) return true;
     if (await checkVoice() != VoiceStatus.ready) return false;
     try {
       await _tts.stop();
+      await _setRate(rate ?? _defaultRate);
       final result = await _tts.speak(phrase);
       return result == 1;
     } catch (error) {

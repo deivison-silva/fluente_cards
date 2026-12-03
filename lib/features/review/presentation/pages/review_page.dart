@@ -9,6 +9,7 @@ import 'package:fluent_cards/app/widgets/confetti_burst.dart';
 import 'package:fluent_cards/app/widgets/live_clock.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
+import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_cubit.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_state.dart';
@@ -39,6 +40,7 @@ class ReviewPage extends StatelessWidget {
             title: const Text('Revisão'),
             centerTitle: false,
             actions: [
+              if (state is ReviewInProgress) const _ListeningToggle(),
               if (canUndo)
                 IconButton(
                   tooltip: 'Desfazer avaliação',
@@ -167,7 +169,9 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   }
 
   Future<void> _autoSpeak() async {
-    if (context.read<ProfileCubit>().state.autoSpeak) {
+    final profile = context.read<ProfileCubit>().state;
+    // By ear, the phrase is the whole question: it always plays.
+    if (profile.autoSpeak || profile.listeningMode) {
       await _speak(warn: !_warned);
     } else if (_voice == null) {
       // Still dim the speaker button right away when there is no voice.
@@ -178,8 +182,13 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
 
   /// Reads the current card; without a voice, explains how to get one
   /// (always on a tap of the button, once per session when automatic).
-  Future<void> _speak({bool warn = true}) async {
-    final spoken = await _speaker.speak(state.currentCard.front);
+  Future<void> _speak({bool warn = true, bool slower = false}) async {
+    final spoken = await _speaker.speak(
+      state.currentCard.front,
+      rate: slower
+          ? VoicePace.slowerRate
+          : context.read<ProfileCubit>().state.voicePace.rate,
+    );
     if (!mounted) return;
     final status = spoken ? VoiceStatus.ready : await _speaker.checkVoice();
     if (!mounted) return;
@@ -223,181 +232,208 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
     final cubit = context.read<ReviewCubit>();
     final card = state.currentCard;
     final progress = (state.currentIndex + 1) / state.totalCards;
+    // Without a voice there is nothing to listen to: the text shows.
+    final listening =
+        context.select<ProfileCubit, bool>((c) => c.state.listeningMode) &&
+        (_voice == null || _voice == VoiceStatus.ready);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Card ${state.currentIndex + 1} de ${state.totalCards}',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (card.tag != null) ...[
-              const SizedBox(width: 12),
-              // Tags are free text: a long one must shrink, not overflow.
-              Flexible(
-                child: Chip(
-                  label: Text(
-                    card.tag!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 8),
-        ClipRRect(
-          borderRadius: BorderRadius.circular(8),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(end: progress),
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            builder: (context, value, _) =>
-                LinearProgressIndicator(value: value, minHeight: 6),
-          ),
-        ),
-        const SizedBox(height: 16),
-        Expanded(
-          child: Stack(
+    return BlocListener<ProfileCubit, ProfileSettings>(
+      listenWhen: (before, now) => !before.listeningMode && now.listeningMode,
+      // Just switched to listening: the hidden phrase must play now.
+      listener: (context, _) {
+        if (!state.isAnswerVisible) _speak();
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Positioned.fill(
-                // Repaints of the progress bar, buttons and cheer pill stay
-                // out of the card's layer, and vice versa.
-                child: RepaintBoundary(
-                  child: _CardEntrance(
-                    key: ValueKey('card-${state.currentIndex}-${card.id}'),
-                    child: _FlipCard(
-                      flipped: state.isAnswerVisible,
-                      front: _CardFace(
-                        card: card,
-                        showAnswer: false,
-                        onTap: () => _reveal(context),
-                      ),
-                      back: _CardFace(
-                        card: card,
-                        showAnswer: true,
-                        onTap: null,
-                      ),
-                    ),
-                  ),
+              Text(
+                'Card ${state.currentIndex + 1} de ${state.totalCards}',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: _voice == null || _voice == VoiceStatus.ready
-                    ? IconButton(
-                        tooltip: 'Ouvir a frase',
-                        onPressed: _speak,
-                        icon: const Icon(Icons.volume_up_rounded),
-                      )
-                    : IconButton(
-                        tooltip: 'Sem voz em inglês',
-                        onPressed: _speak,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.5,
-                        ),
-                        icon: const Icon(Icons.volume_off_rounded),
-                      ),
-              ),
-              Positioned(
-                top: 12,
-                left: 0,
-                right: 0,
-                child: RepaintBoundary(
-                  child: _CheerBanner(
-                    // One event per card reached; rebuilds (e.g. revealing
-                    // the answer) never replay it.
-                    eventKey: state.currentIndex,
-                    message: FunCopy.sessionCheer(
-                      done: state.currentIndex,
-                      total: state.totalCards,
-                      combo: state.combo,
-                      lastRating: state.lastRating,
+              if (card.tag != null) ...[
+                const SizedBox(width: 12),
+                // Tags are free text: a long one must shrink, not overflow.
+                Flexible(
+                  child: Chip(
+                    label: Text(
+                      card.tag!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                 ),
-              ),
+              ],
             ],
           ),
-        ),
-        const SizedBox(height: 16),
-        if (state.errorMessage != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(
-              state.errorMessage!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
-              ),
-              textAlign: TextAlign.center,
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(end: progress),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) =>
+                  LinearProgressIndicator(value: value, minHeight: 6),
             ),
           ),
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 200),
-          switchInCurve: Curves.easeOutCubic,
-          child: !state.isAnswerVisible
-              ? SizedBox(
-                  key: const ValueKey('reveal-action'),
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => _reveal(context),
-                    child: const Text('Mostrar resposta'),
+          const SizedBox(height: 16),
+          Expanded(
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  // Repaints of the progress bar, buttons and cheer pill stay
+                  // out of the card's layer, and vice versa.
+                  child: RepaintBoundary(
+                    child: _CardEntrance(
+                      key: ValueKey('card-${state.currentIndex}-${card.id}'),
+                      child: _FlipCard(
+                        flipped: state.isAnswerVisible,
+                        front: listening
+                            ? _ListeningFace(
+                                onTap: () => _reveal(context),
+                                onReplay: _speak,
+                                onSlower: () => _speak(slower: true),
+                              )
+                            : _CardFace(
+                                card: card,
+                                showAnswer: false,
+                                onTap: () => _reveal(context),
+                              ),
+                        back: _CardFace(
+                          card: card,
+                          showAnswer: true,
+                          onTap: null,
+                        ),
+                      ),
+                    ),
                   ),
-                )
-              : Row(
-                  key: const ValueKey('rating-actions'),
-                  children: [
-                    Expanded(
-                      child: _RatingButton(
-                        label: 'Errei',
-                        intervalLabel: cubit.previewIntervalFor(
-                          card,
-                          ReviewRating.again,
-                        ),
-                        foreground: ratingColors.againForeground,
-                        background: ratingColors.againBackground,
-                        onPressed: () => _rate(context, ReviewRating.again),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _RatingButton(
-                        label: 'Bom',
-                        intervalLabel: cubit.previewIntervalFor(
-                          card,
-                          ReviewRating.good,
-                        ),
-                        foreground: ratingColors.goodForeground,
-                        background: ratingColors.goodBackground,
-                        onPressed: () => _rate(context, ReviewRating.good),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _RatingButton(
-                        label: 'Fácil',
-                        intervalLabel: cubit.previewIntervalFor(
-                          card,
-                          ReviewRating.easy,
-                        ),
-                        foreground: ratingColors.easyForeground,
-                        background: ratingColors.easyBackground,
-                        onPressed: () => _rate(context, ReviewRating.easy),
-                      ),
-                    ),
-                  ],
                 ),
-        ),
-      ],
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _voice == null || _voice == VoiceStatus.ready
+                          ? IconButton(
+                              tooltip: 'Ouvir a frase',
+                              onPressed: _speak,
+                              icon: const Icon(Icons.volume_up_rounded),
+                            )
+                          : IconButton(
+                              tooltip: 'Sem voz em inglês',
+                              onPressed: _speak,
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.5),
+                              icon: const Icon(Icons.volume_off_rounded),
+                            ),
+                      if (_voice == null || _voice == VoiceStatus.ready)
+                        IconButton(
+                          tooltip: 'Ouvir devagar',
+                          onPressed: () => _speak(slower: true),
+                          icon: const Icon(Icons.slow_motion_video_rounded),
+                        ),
+                    ],
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  left: 0,
+                  right: 0,
+                  child: RepaintBoundary(
+                    child: _CheerBanner(
+                      // One event per card reached; rebuilds (e.g. revealing
+                      // the answer) never replay it.
+                      eventKey: state.currentIndex,
+                      message: FunCopy.sessionCheer(
+                        done: state.currentIndex,
+                        total: state.totalCards,
+                        combo: state.combo,
+                        lastRating: state.lastRating,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          if (state.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(
+                state.errorMessage!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            switchInCurve: Curves.easeOutCubic,
+            child: !state.isAnswerVisible
+                ? SizedBox(
+                    key: const ValueKey('reveal-action'),
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => _reveal(context),
+                      child: const Text('Mostrar resposta'),
+                    ),
+                  )
+                : Row(
+                    key: const ValueKey('rating-actions'),
+                    children: [
+                      Expanded(
+                        child: _RatingButton(
+                          label: 'Errei',
+                          intervalLabel: cubit.previewIntervalFor(
+                            card,
+                            ReviewRating.again,
+                          ),
+                          foreground: ratingColors.againForeground,
+                          background: ratingColors.againBackground,
+                          onPressed: () => _rate(context, ReviewRating.again),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _RatingButton(
+                          label: 'Bom',
+                          intervalLabel: cubit.previewIntervalFor(
+                            card,
+                            ReviewRating.good,
+                          ),
+                          foreground: ratingColors.goodForeground,
+                          background: ratingColors.goodBackground,
+                          onPressed: () => _rate(context, ReviewRating.good),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _RatingButton(
+                          label: 'Fácil',
+                          intervalLabel: cubit.previewIntervalFor(
+                            card,
+                            ReviewRating.easy,
+                          ),
+                          foreground: ratingColors.easyForeground,
+                          background: ratingColors.easyBackground,
+                          onPressed: () => _rate(context, ReviewRating.easy),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1056,6 +1092,119 @@ class _CardFace extends StatelessWidget {
                         ),
                       ),
                     ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Turns listening mode on and off from the review itself.
+class _ListeningToggle extends StatelessWidget {
+  const _ListeningToggle();
+
+  @override
+  Widget build(BuildContext context) {
+    final on = context.select<ProfileCubit, bool>((c) => c.state.listeningMode);
+    return IconButton(
+      tooltip: on ? 'Desligar modo escuta' : 'Ligar modo escuta',
+      isSelected: on,
+      icon: const Icon(Icons.headphones_outlined),
+      selectedIcon: const Icon(Icons.headphones_rounded),
+      onPressed: () {
+        HapticFeedback.selectionClick();
+        context.read<ProfileCubit>().setListeningMode(!on);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 2),
+              content: Text(
+                on
+                    ? 'Modo escuta desligado.'
+                    : 'Modo escuta: ouça e tente entender antes de ler.',
+              ),
+            ),
+          );
+      },
+    );
+  }
+}
+
+/// The front of a card in listening mode: the phrase is only heard.
+class _ListeningFace extends StatelessWidget {
+  const _ListeningFace({
+    required this.onTap,
+    required this.onReplay,
+    required this.onSlower,
+  });
+
+  final VoidCallback onTap;
+  final VoidCallback onReplay;
+  final VoidCallback onSlower;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.hasBoundedHeight
+                    ? math.max(0, constraints.maxHeight - 48)
+                    : 0,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.headphones_rounded,
+                    size: 56,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Ouça e tente entender',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.tonalIcon(
+                        onPressed: onReplay,
+                        icon: const Icon(Icons.replay_rounded),
+                        label: const Text('Ouvir de novo'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: onSlower,
+                        icon: const Icon(Icons.slow_motion_video_rounded),
+                        label: const Text('Devagar'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Text(
+                    'Toque no card quando quiser ver a frase.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ],
               ),
             ),

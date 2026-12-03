@@ -47,6 +47,44 @@ class ProfilePage extends StatelessWidget {
                           context.read<ProfileCubit>().setAutoSpeak(value),
                     ),
                     const _VoiceStatusTile(),
+                    SwitchListTile(
+                      secondary: const Icon(Icons.headphones_outlined),
+                      title: const Text('Modo escuta'),
+                      subtitle: const Text(
+                        'A frase toca com o texto escondido: tente entender '
+                        'só ouvindo. Também liga e desliga pelo fone na '
+                        'revisão.',
+                      ),
+                      value: settings.listeningMode,
+                      onChanged: (value) =>
+                          context.read<ProfileCubit>().setListeningMode(value),
+                    ),
+                    const ListTile(
+                      leading: Icon(Icons.speed_rounded),
+                      title: Text('Velocidade da voz'),
+                    ),
+                    // Full width: in the tile's subtitle the labels wrap
+                    // mid-word on narrow phones.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: SegmentedButton<VoicePace>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final pace in VoicePace.values)
+                            ButtonSegment(value: pace, label: Text(pace.label)),
+                        ],
+                        selected: {settings.voicePace},
+                        onSelectionChanged: (selected) {
+                          final pace = selected.single;
+                          context.read<ProfileCubit>().setVoicePace(pace);
+                          // Hear the choice right away.
+                          context.read<CardSpeaker>().speak(
+                            'Could you walk me through this?',
+                            rate: pace.rate,
+                          );
+                        },
+                      ),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.record_voice_over_outlined),
                       title: const Text('Como ler a pronúncia'),

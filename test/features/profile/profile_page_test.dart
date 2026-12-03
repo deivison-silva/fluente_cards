@@ -110,6 +110,8 @@ void main() {
   testWidgets('imports a backup typed into the dialog field', (tester) async {
     await openProfile(tester);
 
+    await tester.ensureVisible(find.text('Restaurar backup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Restaurar backup'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -140,6 +142,8 @@ void main() {
     );
 
     await openProfile(tester);
+    await tester.ensureVisible(find.text('Restaurar backup'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Restaurar backup'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Colar e importar'));

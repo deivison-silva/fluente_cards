@@ -6,6 +6,9 @@ class FakeCardSpeaker implements CardSpeaker {
 
   VoiceStatus status;
   final List<String> spoken = [];
+
+  /// The rate asked for each phrase in [spoken] (`null`: the default).
+  final List<double?> rates = [];
   final List<VoiceStatus> setupOpened = [];
   bool canOpenSetup = true;
 
@@ -13,9 +16,10 @@ class FakeCardSpeaker implements CardSpeaker {
   Future<VoiceStatus> checkVoice({bool refresh = false}) async => status;
 
   @override
-  Future<bool> speak(String text) async {
+  Future<bool> speak(String text, {double? rate}) async {
     if (status != VoiceStatus.ready) return false;
     spoken.add(text);
+    rates.add(rate);
     return true;
   }
 
