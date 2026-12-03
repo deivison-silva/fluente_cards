@@ -1,3 +1,5 @@
+import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/presentation/widgets/deck_backup_actions.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
@@ -40,6 +42,7 @@ class ProfilePage extends StatelessWidget {
                       onChanged: (value) =>
                           context.read<ProfileCubit>().setAutoSpeak(value),
                     ),
+                    const _VoiceStatusTile(),
                   ],
                 ),
                 _Section(
@@ -296,6 +299,91 @@ class _NameDialogState extends State<_NameDialog> {
   }
 }
 
+/// Says whether the phone can read English aloud and, if not, opens the
+/// right system screen. Checks again when the user comes back from it.
+class _VoiceStatusTile extends StatefulWidget {
+  const _VoiceStatusTile();
+
+  @override
+  State<_VoiceStatusTile> createState() => _VoiceStatusTileState();
+}
+
+class _VoiceStatusTileState extends State<_VoiceStatusTile> {
+  late final CardSpeaker _speaker = context.read<CardSpeaker>();
+  late final AppLifecycleListener _lifecycle;
+  VoiceStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+    _lifecycle = AppLifecycleListener(onResume: () => _check(refresh: true));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check({bool refresh = false}) async {
+    final status = await _speaker.checkVoice(refresh: refresh);
+    if (mounted) setState(() => _status = status);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final status = _status;
+    if (status == null) {
+      return const ListTile(
+        leading: SizedBox.square(
+          dimension: 24,
+          child: Padding(
+            padding: EdgeInsets.all(3),
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+        title: Text('Verificando voz…'),
+      );
+    }
+    final ready = status == VoiceStatus.ready;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          leading: Icon(
+            ready ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+            color: ready ? theme.colorScheme.primary : theme.colorScheme.error,
+          ),
+          title: Text(VoiceHelp.title(status)),
+          subtitle: Text(VoiceHelp.detail(status)),
+          trailing: ready
+              ? IconButton(
+                  tooltip: 'Testar voz',
+                  onPressed: () => _speaker.speak('Hello! Ready to practice?'),
+                  icon: const Icon(Icons.play_circle_outline_rounded),
+                )
+              : null,
+        ),
+        if (!ready)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: FilledButton.tonalIcon(
+              onPressed: () => VoiceHelp.openSetup(
+                ScaffoldMessenger.maybeOf(context),
+                _speaker,
+                status,
+              ),
+              icon: const Icon(Icons.download_rounded),
+              label: Text(VoiceHelp.action(status)),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 class _DailyGoalTile extends StatelessWidget {
   const _DailyGoalTile({required this.settings});
 
@@ -409,22 +497,25 @@ class _NotificationsTile extends StatelessWidget {
 
   Future<void> _toggle(BuildContext context, bool enabled) async {
     final messenger = ScaffoldMessenger.of(context);
-    final granted = await context.read<ProfileCubit>().setNotificationsEnabled(
-      enabled,
-    );
+    final cubit = context.read<ProfileCubit>();
+    final granted = await cubit.setNotificationsEnabled(enabled);
     if (!granted) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Permissão de notificações negada. Ative nas configurações do sistema.',
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Permissão de notificações negada. Ative nas configurações do sistema.',
+            ),
+            duration: const Duration(seconds: 6),
+            // Snackbars with an action stay until dismissed by default.
+            persist: false,
+            action: SnackBarAction(
+              label: 'Abrir',
+              onPressed: cubit.openNotificationSettings,
+            ),
           ),
-          action: SnackBarAction(
-            label: 'Abrir',
-            onPressed: () =>
-                context.read<ProfileCubit>().openNotificationSettings(),
-          ),
-        ),
-      );
+        );
     }
   }
 

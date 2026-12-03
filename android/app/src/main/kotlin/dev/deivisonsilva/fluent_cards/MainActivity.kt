@@ -1,7 +1,10 @@
 package dev.deivisonsilva.fluent_cards
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
+import android.speech.tts.TextToSpeech
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -13,24 +16,66 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "dev.deivisonsilva.fluent_cards/system",
         ).setMethodCallHandler { call, result ->
-            val intent = when (call.method) {
-                "openNotificationSettings" ->
+            // Each entry is tried in order; the first one the phone can
+            // open wins.
+            val intents: List<Intent> = when (call.method) {
+                "openNotificationSettings" -> listOf(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                "openBatterySettings" ->
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-                else -> null
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+                )
+                "openBatterySettings" -> listOf(
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                )
+                // Voice data download screen of the speech engine (Google,
+                // Samsung...): pinned to the default engine when known.
+                "installVoiceData" -> {
+                    val engine = call.argument<String>("engine")
+                    listOfNotNull(
+                        engine?.let {
+                            Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+                                .setPackage(it)
+                        },
+                        Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA),
+                    )
+                }
+                "openTtsSettings" -> listOf(
+                    Intent("com.android.settings.TTS_SETTINGS"),
+                    Intent(Settings.ACTION_SETTINGS),
+                )
+                // No engine at all: Google's free, offline-capable one.
+                "openTtsStore" -> listOf(
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("market://details?id=$GOOGLE_TTS"),
+                    ),
+                    Intent(
+                        Intent.ACTION_VIEW,
+                        Uri.parse("https://play.google.com/store/apps/details?id=$GOOGLE_TTS"),
+                    ),
+                )
+                else -> emptyList()
             }
-            if (intent == null) {
+            if (intents.isEmpty()) {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
-            try {
-                startActivity(intent)
-                result.success(null)
-            } catch (e: Exception) {
-                result.error("unavailable", e.message, null)
+            var lastError: Exception? = null
+            for (intent in intents) {
+                try {
+                    startActivity(intent)
+                    result.success(null)
+                    return@setMethodCallHandler
+                } catch (e: ActivityNotFoundException) {
+                    lastError = e
+                } catch (e: SecurityException) {
+                    lastError = e
+                }
             }
+            result.error("unavailable", lastError?.message, null)
         }
+    }
+
+    private companion object {
+        const val GOOGLE_TTS = "com.google.android.tts"
     }
 }

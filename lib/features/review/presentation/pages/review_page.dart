@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/app/widgets/confetti_burst.dart';
 import 'package:fluent_cards/app/widgets/live_clock.dart';
@@ -122,12 +123,20 @@ class _ReviewSessionView extends StatefulWidget {
 
 class _ReviewSessionViewState extends State<_ReviewSessionView> {
   late final CardSpeaker _speaker = context.read<CardSpeaker>();
+  late final AppLifecycleListener _lifecycle;
+
+  /// `null` while the first check runs.
+  VoiceStatus? _voice;
+
+  /// The "no English voice" warning shows at most once per session.
+  bool _warned = false;
 
   ReviewInProgress get state => widget.state;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _recheckVoice);
     _autoSpeak();
   }
 
@@ -140,15 +149,61 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _speaker.stop();
     super.dispose();
   }
 
-  void _autoSpeak() {
-    if (context.read<ProfileCubit>().state.autoSpeak) _speak();
+  /// Back from the settings: the voice may have just been installed.
+  Future<void> _recheckVoice() async {
+    final before = _voice;
+    final status = await _speaker.checkVoice(refresh: true);
+    if (!mounted || status == before) return;
+    setState(() => _voice = status);
+    // Also fires for the notification shade: only read again when the voice
+    // has just become available.
+    if (before != null && status == VoiceStatus.ready) _autoSpeak();
   }
 
-  void _speak() => _speaker.speak(state.currentCard.front);
+  Future<void> _autoSpeak() async {
+    if (context.read<ProfileCubit>().state.autoSpeak) {
+      await _speak(warn: !_warned);
+    } else if (_voice == null) {
+      // Still dim the speaker button right away when there is no voice.
+      final status = await _speaker.checkVoice();
+      if (mounted) setState(() => _voice = status);
+    }
+  }
+
+  /// Reads the current card; without a voice, explains how to get one
+  /// (always on a tap of the button, once per session when automatic).
+  Future<void> _speak({bool warn = true}) async {
+    final spoken = await _speaker.speak(state.currentCard.front);
+    if (!mounted) return;
+    final status = spoken ? VoiceStatus.ready : await _speaker.checkVoice();
+    if (!mounted) return;
+    if (status != _voice) setState(() => _voice = status);
+    if (spoken || !warn) return;
+    _warned = true;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text(VoiceHelp.reviewWarning),
+          duration: const Duration(seconds: 5),
+          // With an action, snackbars stay until dismissed by default; this
+          // one must not cover the rating buttons.
+          persist: false,
+          action: SnackBarAction(
+            label: 'Configurar',
+            // The session may be over by the time this is tapped: no
+            // context from this widget here.
+            onPressed: () => VoiceHelp.openSetup(messenger, _speaker, status),
+          ),
+        ),
+      );
+  }
 
   void _reveal(BuildContext context) {
     HapticFeedback.selectionClick();
@@ -237,11 +292,20 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
               Positioned(
                 top: 4,
                 right: 4,
-                child: IconButton(
-                  tooltip: 'Ouvir a frase',
-                  onPressed: _speak,
-                  icon: const Icon(Icons.volume_up_rounded),
-                ),
+                child: _voice == null || _voice == VoiceStatus.ready
+                    ? IconButton(
+                        tooltip: 'Ouvir a frase',
+                        onPressed: _speak,
+                        icon: const Icon(Icons.volume_up_rounded),
+                      )
+                    : IconButton(
+                        tooltip: 'Sem voz em inglês',
+                        onPressed: _speak,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.5,
+                        ),
+                        icon: const Icon(Icons.volume_off_rounded),
+                      ),
               ),
               Positioned(
                 top: 12,

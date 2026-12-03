@@ -110,6 +110,10 @@ class _CardsLibraryPageState extends State<CardsLibraryPage> {
       ..showSnackBar(
         SnackBar(
           content: const Text('Card removido.'),
+          duration: const Duration(seconds: 5),
+          // Snackbars with an action stay until dismissed by default; this
+          // one would sit over "Novo card".
+          persist: false,
           action: SnackBarAction(
             label: 'Desfazer',
             onPressed: () => cubit.restoreCard(card),
