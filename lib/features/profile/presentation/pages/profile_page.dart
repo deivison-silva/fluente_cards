@@ -47,17 +47,28 @@ class ProfilePage extends StatelessWidget {
                           context.read<ProfileCubit>().setAutoSpeak(value),
                     ),
                     const _VoiceStatusTile(),
-                    SwitchListTile(
-                      secondary: const Icon(Icons.headphones_outlined),
-                      title: const Text('Modo escuta'),
-                      subtitle: const Text(
-                        'A frase toca com o texto escondido: tente entender '
-                        'só ouvindo. Também liga e desliga pelo fone na '
+                    const ListTile(
+                      leading: Icon(Icons.headphones_outlined),
+                      title: Text('Modo de revisão'),
+                      subtitle: Text(
+                        'Escuta: a frase toca com o texto escondido. Ditado: '
+                        'você escreve o que ouviu. Também muda pelo fone na '
                         'revisão.',
                       ),
-                      value: settings.listeningMode,
-                      onChanged: (value) =>
-                          context.read<ProfileCubit>().setListeningMode(value),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: SegmentedButton<ReviewMode>(
+                        showSelectedIcon: false,
+                        segments: [
+                          for (final mode in ReviewMode.values)
+                            ButtonSegment(value: mode, label: Text(mode.label)),
+                        ],
+                        selected: {settings.reviewMode},
+                        onSelectionChanged: (selected) => context
+                            .read<ProfileCubit>()
+                            .setReviewMode(selected.single),
+                      ),
                     ),
                     const ListTile(
                       leading: Icon(Icons.speed_rounded),

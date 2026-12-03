@@ -20,7 +20,10 @@ class SharedPrefsProfileStore implements ProfileStore {
   static const _quietEnd = 'profile.quietEnd';
   static const _autoSpeak = 'profile.autoSpeak';
   static const _pace = 'profile.voicePace';
-  static const _listening = 'profile.listeningMode';
+  static const _reviewMode = 'profile.reviewMode';
+
+  /// Before the review modes, listening was an on/off setting.
+  static const _oldListening = 'profile.listeningMode';
 
   @override
   Future<ProfileSettings> load() async {
@@ -54,7 +57,11 @@ class SharedPrefsProfileStore implements ProfileStore {
       voicePace:
           _enum(VoicePace.values, _prefs.getString(_pace)) ??
           defaults.voicePace,
-      listeningMode: _prefs.getBool(_listening) ?? defaults.listeningMode,
+      reviewMode:
+          _enum(ReviewMode.values, _prefs.getString(_reviewMode)) ??
+          (_prefs.getBool(_oldListening) == true
+              ? ReviewMode.listening
+              : defaults.reviewMode),
     );
   }
 
@@ -73,7 +80,7 @@ class SharedPrefsProfileStore implements ProfileStore {
       _prefs.setInt(_quietEnd, settings.quietEndMinutes),
       _prefs.setBool(_autoSpeak, settings.autoSpeak),
       _prefs.setString(_pace, settings.voicePace.name),
-      _prefs.setBool(_listening, settings.listeningMode),
+      _prefs.setString(_reviewMode, settings.reviewMode.name),
     ]);
   }
 

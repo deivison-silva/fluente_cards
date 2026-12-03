@@ -3,6 +3,7 @@ import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../app/speech/fake_card_speaker.dart';
@@ -38,6 +39,13 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> chooseMode(WidgetTester tester, String label) async {
+    await tester.tap(find.byTooltip('Modo de revisão'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(label).last);
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('listening mode hides the phrase until the answer', (
     tester,
   ) async {
@@ -46,7 +54,10 @@ void main() {
       tester,
       speaker,
       // Plays even with automatic reading off: the sound is the question.
-      profile: const ProfileSettings(listeningMode: true, autoSpeak: false),
+      profile: const ProfileSettings(
+        reviewMode: ReviewMode.listening,
+        autoSpeak: false,
+      ),
     );
 
     expect(speaker.spoken, ['Phrase 0']);
@@ -65,7 +76,7 @@ void main() {
     expect(find.text('Frase 0'), findsOneWidget);
   });
 
-  testWidgets('the headphones button switches it on mid-card and plays', (
+  testWidgets('the mode menu switches to listening mid-card and plays', (
     tester,
   ) async {
     final speaker = FakeCardSpeaker(VoiceStatus.ready);
@@ -77,13 +88,11 @@ void main() {
     expect(find.text('Phrase 0'), findsOneWidget);
     expect(speaker.spoken, isEmpty);
 
-    await tester.tap(find.byTooltip('Ligar modo escuta'));
-    await tester.pumpAndSettle();
+    await chooseMode(tester, 'Escuta');
     expect(find.text('Ouça e tente entender'), findsOneWidget);
     expect(speaker.spoken, ['Phrase 0']);
 
-    await tester.tap(find.byTooltip('Desligar modo escuta'));
-    await tester.pumpAndSettle();
+    await chooseMode(tester, 'Leitura');
     expect(find.text('Phrase 0'), findsOneWidget);
   });
 
@@ -92,7 +101,7 @@ void main() {
     await startReview(
       tester,
       speaker,
-      profile: const ProfileSettings(listeningMode: true),
+      profile: const ProfileSettings(reviewMode: ReviewMode.listening),
     );
     expect(find.text('Ouça e tente entender'), findsNothing);
     expect(find.text('Phrase 0'), findsOneWidget);
@@ -112,5 +121,59 @@ void main() {
     await tester.tap(find.byTooltip('Ouvir devagar'));
     await tester.pumpAndSettle();
     expect(speaker.rates.last, VoicePace.slowerRate);
+  });
+
+  group('dictation', () {
+    testWidgets('type what you heard, then see word by word', (tester) async {
+      final speaker = FakeCardSpeaker(VoiceStatus.ready);
+      await startReview(
+        tester,
+        speaker,
+        profile: const ProfileSettings(reviewMode: ReviewMode.dictation),
+      );
+      expect(speaker.spoken, ['Phrase 0']);
+      expect(find.text('Escreva o que ouviu'), findsOneWidget);
+      expect(find.text('Phrase 0'), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'phrase');
+      await tester.tap(find.text('Conferir'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Você ouviu 1 de 2 palavras.'), findsOneWidget);
+      expect(find.text('faltou'), findsOneWidget);
+      expect(find.text('Phrase 0'), findsOneWidget);
+      expect(find.text('Bom'), findsOneWidget);
+    });
+
+    testWidgets('a perfect answer; the next card starts empty', (tester) async {
+      final speaker = FakeCardSpeaker(VoiceStatus.ready);
+      await startReview(
+        tester,
+        speaker,
+        profile: const ProfileSettings(reviewMode: ReviewMode.dictation),
+      );
+      await tester.enterText(find.byType(TextField), 'phrase zero');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(find.text('Perfeito! Você ouviu tudo.'), findsOneWidget);
+
+      await tester.tap(find.text('Bom'));
+      await tester.pumpAndSettle();
+      expect(find.text('Escreva o que ouviu'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+    });
+
+    testWidgets('without a voice it falls back to reading', (tester) async {
+      await startReview(
+        tester,
+        FakeCardSpeaker(VoiceStatus.needsDownload),
+        profile: const ProfileSettings(reviewMode: ReviewMode.dictation),
+      );
+      expect(find.text('Phrase 0'), findsOneWidget);
+      expect(find.text('Mostrar resposta'), findsOneWidget);
+    });
   });
 }

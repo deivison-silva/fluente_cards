@@ -26,6 +26,25 @@ enum VoicePace {
   static const double slowerRate = 0.25;
 }
 
+/// How a review shows each card.
+enum ReviewMode {
+  /// The phrase is read (and heard, when reading aloud is on).
+  reading('Leitura'),
+
+  /// The phrase plays with its text hidden until the answer.
+  listening('Escuta'),
+
+  /// The phrase plays and the user types what they heard.
+  dictation('Ditado');
+
+  const ReviewMode(this.label);
+
+  final String label;
+
+  /// Starts by ear: the text is hidden and the phrase always plays.
+  bool get byEar => this != reading;
+}
+
 /// Accent colors the user can pick; index 0 is the original brand color.
 const List<Color> accentPalette = [
   Color(0xFF0F766E),
@@ -51,7 +70,7 @@ class ProfileSettings extends Equatable {
     this.quietEndMinutes = 8 * 60,
     this.autoSpeak = true,
     this.voicePace = VoicePace.calm,
-    this.listeningMode = false,
+    this.reviewMode = ReviewMode.reading,
   });
 
   static const int defaultDailyGoal = 20;
@@ -76,9 +95,7 @@ class ProfileSettings extends Equatable {
 
   final VoicePace voicePace;
 
-  /// Reviews start by ear: the phrase plays with its text hidden until
-  /// the answer is shown.
-  final bool listeningMode;
+  final ReviewMode reviewMode;
 
   Color get accentColor => accentPalette[accentIndex % accentPalette.length];
 
@@ -108,7 +125,7 @@ class ProfileSettings extends Equatable {
     int? quietEndMinutes,
     bool? autoSpeak,
     VoicePace? voicePace,
-    bool? listeningMode,
+    ReviewMode? reviewMode,
   }) {
     return ProfileSettings(
       displayName: displayName ?? this.displayName,
@@ -123,7 +140,7 @@ class ProfileSettings extends Equatable {
       quietEndMinutes: quietEndMinutes ?? this.quietEndMinutes,
       autoSpeak: autoSpeak ?? this.autoSpeak,
       voicePace: voicePace ?? this.voicePace,
-      listeningMode: listeningMode ?? this.listeningMode,
+      reviewMode: reviewMode ?? this.reviewMode,
     );
   }
 
@@ -141,6 +158,6 @@ class ProfileSettings extends Equatable {
     quietEndMinutes,
     autoSpeak,
     voicePace,
-    listeningMode,
+    reviewMode,
   ];
 }

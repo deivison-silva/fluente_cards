@@ -11,6 +11,7 @@ import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/cards/domain/spaced_repetition.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
+import 'package:fluent_cards/features/review/domain/dictation.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_cubit.dart';
 import 'package:fluent_cards/features/review/presentation/cubit/review_state.dart';
 import 'package:flutter/material.dart';
@@ -40,7 +41,7 @@ class ReviewPage extends StatelessWidget {
             title: const Text('Revisão'),
             centerTitle: false,
             actions: [
-              if (state is ReviewInProgress) const _ListeningToggle(),
+              if (state is ReviewInProgress) const _ReviewModeButton(),
               if (canUndo)
                 IconButton(
                   tooltip: 'Desfazer avaliação',
@@ -134,6 +135,10 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   /// The "no English voice" warning shows at most once per session.
   bool _warned = false;
 
+  /// Dictation: what the user typed for the current card, and how it went.
+  final _typed = TextEditingController();
+  DictationResult? _dictation;
+
   ReviewInProgress get state => widget.state;
 
   @override
@@ -147,12 +152,17 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   void didUpdateWidget(_ReviewSessionView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // A new card reached (or the previous one back, after an undo).
-    if (oldWidget.state.currentIndex != state.currentIndex) _autoSpeak();
+    if (oldWidget.state.currentIndex != state.currentIndex) {
+      _typed.clear();
+      _dictation = null;
+      _autoSpeak();
+    }
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _typed.dispose();
     _speaker.stop();
     super.dispose();
   }
@@ -171,7 +181,7 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   Future<void> _autoSpeak() async {
     final profile = context.read<ProfileCubit>().state;
     // By ear, the phrase is the whole question: it always plays.
-    if (profile.autoSpeak || profile.listeningMode) {
+    if (profile.autoSpeak || profile.reviewMode.byEar) {
       await _speak(warn: !_warned);
     } else if (_voice == null) {
       // Still dim the speaker button right away when there is no voice.
@@ -215,6 +225,15 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
       );
   }
 
+  /// Dictation: compares what was typed, then shows the answer.
+  void _check(BuildContext context) {
+    FocusScope.of(context).unfocus();
+    setState(
+      () => _dictation = checkDictation(state.currentCard.front, _typed.text),
+    );
+    _reveal(context);
+  }
+
   void _reveal(BuildContext context) {
     HapticFeedback.selectionClick();
     context.read<ReviewCubit>().revealAnswer();
@@ -233,12 +252,14 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
     final card = state.currentCard;
     final progress = (state.currentIndex + 1) / state.totalCards;
     // Without a voice there is nothing to listen to: the text shows.
-    final listening =
-        context.select<ProfileCubit, bool>((c) => c.state.listeningMode) &&
-        (_voice == null || _voice == VoiceStatus.ready);
+    final hasVoice = _voice == null || _voice == VoiceStatus.ready;
+    final mode = hasVoice
+        ? context.select<ProfileCubit, ReviewMode>((c) => c.state.reviewMode)
+        : ReviewMode.reading;
 
     return BlocListener<ProfileCubit, ProfileSettings>(
-      listenWhen: (before, now) => !before.listeningMode && now.listeningMode,
+      listenWhen: (before, now) =>
+          !before.reviewMode.byEar && now.reviewMode.byEar,
       // Just switched to listening: the hidden phrase must play now.
       listener: (context, _) {
         if (!state.isAnswerVisible) _speak();
@@ -295,54 +316,65 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                       key: ValueKey('card-${state.currentIndex}-${card.id}'),
                       child: _FlipCard(
                         flipped: state.isAnswerVisible,
-                        front: listening
-                            ? _ListeningFace(
-                                onTap: () => _reveal(context),
-                                onReplay: _speak,
-                                onSlower: () => _speak(slower: true),
-                              )
-                            : _CardFace(
-                                card: card,
-                                showAnswer: false,
-                                onTap: () => _reveal(context),
-                              ),
+                        front: switch (mode) {
+                          ReviewMode.listening => _ListeningFace(
+                            onTap: () => _reveal(context),
+                            onReplay: _speak,
+                            onSlower: () => _speak(slower: true),
+                          ),
+                          ReviewMode.dictation => _DictationFace(
+                            controller: _typed,
+                            onSubmit: () => _check(context),
+                            onReplay: _speak,
+                            onSlower: () => _speak(slower: true),
+                          ),
+                          ReviewMode.reading => _CardFace(
+                            card: card,
+                            showAnswer: false,
+                            onTap: () => _reveal(context),
+                          ),
+                        },
                         back: _CardFace(
                           card: card,
                           showAnswer: true,
                           onTap: null,
+                          dictation: _dictation,
                         ),
                       ),
                     ),
                   ),
                 ),
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _voice == null || _voice == VoiceStatus.ready
-                          ? IconButton(
-                              tooltip: 'Ouvir a frase',
-                              onPressed: _speak,
-                              icon: const Icon(Icons.volume_up_rounded),
-                            )
-                          : IconButton(
-                              tooltip: 'Sem voz em inglês',
-                              onPressed: _speak,
-                              color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.5),
-                              icon: const Icon(Icons.volume_off_rounded),
-                            ),
-                      if (_voice == null || _voice == VoiceStatus.ready)
-                        IconButton(
-                          tooltip: 'Ouvir devagar',
-                          onPressed: () => _speak(slower: true),
-                          icon: const Icon(Icons.slow_motion_video_rounded),
-                        ),
-                    ],
+                // By ear, the card has its own buttons until it is revealed
+                // (and these would sit on the dictation field).
+                if (mode == ReviewMode.reading || state.isAnswerVisible)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _voice == null || _voice == VoiceStatus.ready
+                            ? IconButton(
+                                tooltip: 'Ouvir a frase',
+                                onPressed: _speak,
+                                icon: const Icon(Icons.volume_up_rounded),
+                              )
+                            : IconButton(
+                                tooltip: 'Sem voz em inglês',
+                                onPressed: _speak,
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.5),
+                                icon: const Icon(Icons.volume_off_rounded),
+                              ),
+                        if (_voice == null || _voice == VoiceStatus.ready)
+                          IconButton(
+                            tooltip: 'Ouvir devagar',
+                            onPressed: () => _speak(slower: true),
+                            icon: const Icon(Icons.slow_motion_video_rounded),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
                 Positioned(
                   top: 12,
                   left: 0,
@@ -383,10 +415,15 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                 ? SizedBox(
                     key: const ValueKey('reveal-action'),
                     width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => _reveal(context),
-                      child: const Text('Mostrar resposta'),
-                    ),
+                    child: mode == ReviewMode.dictation
+                        ? FilledButton(
+                            onPressed: () => _check(context),
+                            child: const Text('Conferir'),
+                          )
+                        : FilledButton(
+                            onPressed: () => _reveal(context),
+                            child: const Text('Mostrar resposta'),
+                          ),
                   )
                 : Row(
                     key: const ValueKey('rating-actions'),
@@ -1028,11 +1065,15 @@ class _CardFace extends StatelessWidget {
     required this.card,
     required this.showAnswer,
     required this.onTap,
+    this.dictation,
   });
 
   final Flashcard card;
   final bool showAnswer;
   final VoidCallback? onTap;
+
+  /// How the dictation went, shown above the phrase.
+  final DictationResult? dictation;
 
   @override
   Widget build(BuildContext context) {
@@ -1058,6 +1099,14 @@ class _CardFace extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (showAnswer && dictation != null) ...[
+                    // Clear of the speaker buttons in the top corner.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 28),
+                      child: _DictationResultView(dictation!),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                   Text(
                     card.front,
                     textAlign: TextAlign.center,
@@ -1102,34 +1151,54 @@ class _CardFace extends StatelessWidget {
   }
 }
 
-/// Turns listening mode on and off from the review itself.
-class _ListeningToggle extends StatelessWidget {
-  const _ListeningToggle();
+/// Switches between reading, listening and dictation from the review.
+class _ReviewModeButton extends StatelessWidget {
+  const _ReviewModeButton();
+
+  static IconData iconFor(ReviewMode mode) => switch (mode) {
+    ReviewMode.reading => Icons.menu_book_outlined,
+    ReviewMode.listening => Icons.headphones_rounded,
+    ReviewMode.dictation => Icons.keyboard_alt_outlined,
+  };
+
+  static String hintFor(ReviewMode mode) => switch (mode) {
+    ReviewMode.reading => 'Leitura: a frase aparece no card.',
+    ReviewMode.listening => 'Escuta: ouça e tente entender antes de ler.',
+    ReviewMode.dictation => 'Ditado: escreva o que ouviu e confira.',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final on = context.select<ProfileCubit, bool>((c) => c.state.listeningMode);
-    return IconButton(
-      tooltip: on ? 'Desligar modo escuta' : 'Ligar modo escuta',
-      isSelected: on,
-      icon: const Icon(Icons.headphones_outlined),
-      selectedIcon: const Icon(Icons.headphones_rounded),
-      onPressed: () {
+    final current = context.select<ProfileCubit, ReviewMode>(
+      (c) => c.state.reviewMode,
+    );
+    return PopupMenuButton<ReviewMode>(
+      tooltip: 'Modo de revisão',
+      icon: Icon(iconFor(current)),
+      initialValue: current,
+      onSelected: (mode) {
         HapticFeedback.selectionClick();
-        context.read<ProfileCubit>().setListeningMode(!on);
+        context.read<ProfileCubit>().setReviewMode(mode);
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 2),
-              content: Text(
-                on
-                    ? 'Modo escuta desligado.'
-                    : 'Modo escuta: ouça e tente entender antes de ler.',
-              ),
+              content: Text(hintFor(mode)),
             ),
           );
       },
+      itemBuilder: (_) => [
+        for (final mode in ReviewMode.values)
+          PopupMenuItem(
+            value: mode,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(iconFor(mode)),
+              title: Text(mode.label),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1211,6 +1280,187 @@ class _ListeningFace extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The front of a card in dictation mode: hear it, type it.
+class _DictationFace extends StatelessWidget {
+  const _DictationFace({
+    required this.controller,
+    required this.onSubmit,
+    required this.onReplay,
+    required this.onSlower,
+  });
+
+  final TextEditingController controller;
+  final VoidCallback onSubmit;
+  final VoidCallback onReplay;
+  final VoidCallback onSlower;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        child: Column(
+          children: [
+            Icon(
+              Icons.keyboard_alt_outlined,
+              size: 44,
+              color: theme.colorScheme.primary,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Escreva o que ouviu',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: onReplay,
+                  icon: const Icon(Icons.replay_rounded),
+                  label: const Text('Ouvir de novo'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: onSlower,
+                  icon: const Icon(Icons.slow_motion_video_rounded),
+                  label: const Text('Devagar'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            TextField(
+              controller: controller,
+              minLines: 1,
+              maxLines: 3,
+              // An English phrase on a Portuguese keyboard: corrections
+              // would "fix" it into Portuguese, and hide what was heard.
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => onSubmit(),
+              decoration: const InputDecoration(
+                labelText: 'O que você ouviu',
+                hintText: 'Em inglês, do jeito que entendeu',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Word by word: green heard, amber almost, red wrong or missing.
+class _DictationResultView extends StatelessWidget {
+  const _DictationResultView(this.result);
+
+  final DictationResult result;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.extension<ReviewRatingColors>()!;
+    final scheme = theme.colorScheme;
+    final summary = result.isPerfect
+        ? 'Perfeito! Você ouviu tudo.'
+        : result.heard == 0
+        ? 'Dessa vez não deu. Ouça de novo com o texto.'
+        : 'Você ouviu ${result.heard} de ${result.total} palavras.';
+
+    Widget chip(DictationWord word) {
+      final (Color fg, Color bg) = switch (word.mark) {
+        DictationMark.correct => (colors.easyForeground, colors.easyBackground),
+        DictationMark.almost => (
+          const Color(0xFF8A5A00),
+          const Color(0xFFFFF1C2),
+        ),
+        DictationMark.wrong || DictationMark.missing => (
+          colors.againForeground,
+          colors.againBackground,
+        ),
+        DictationMark.extra => (
+          scheme.onSurfaceVariant,
+          scheme.surfaceContainerHighest,
+        ),
+      };
+      final label = switch (word.mark) {
+        DictationMark.correct => word.expected!,
+        DictationMark.almost || DictationMark.wrong => word.expected!,
+        DictationMark.missing => word.expected!,
+        DictationMark.extra => word.typed!,
+      };
+      final note = switch (word.mark) {
+        DictationMark.almost || DictationMark.wrong => word.typed,
+        DictationMark.missing => 'faltou',
+        DictationMark.extra => 'sobrou',
+        DictationMark.correct => null,
+      };
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w600,
+                decoration: word.mark == DictationMark.extra
+                    ? TextDecoration.lineThrough
+                    : null,
+              ),
+            ),
+            if (note != null)
+              Text(
+                note,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: fg,
+                  decoration:
+                      word.mark == DictationMark.wrong ||
+                          word.mark == DictationMark.almost
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Text(
+          summary,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 6,
+          children: [for (final word in result.words) chip(word)],
+        ),
+      ],
     );
   }
 }

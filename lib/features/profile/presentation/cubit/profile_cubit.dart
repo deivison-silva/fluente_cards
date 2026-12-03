@@ -54,8 +54,8 @@ class ProfileCubit extends Cubit<ProfileSettings> {
   Future<void> setVoicePace(VoicePace pace) =>
       _apply(state.copyWith(voicePace: pace));
 
-  Future<void> setListeningMode(bool enabled) =>
-      _apply(state.copyWith(listeningMode: enabled));
+  Future<void> setReviewMode(ReviewMode mode) =>
+      _apply(state.copyWith(reviewMode: mode));
 
   /// Turns reminders on or off. Turning on asks for the OS permission first
   /// and returns `false` (leaving them off) when it is denied.
