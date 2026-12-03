@@ -1,5 +1,6 @@
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
+import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/presentation/widgets/deck_backup_actions.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
@@ -733,22 +734,123 @@ class _BackupTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        ListTile(
-          leading: const Icon(Icons.upload_outlined),
-          title: const Text('Exportar backup (JSON)'),
-          subtitle: const Text(
-            'Copia o deck e o histórico para a área de transferência.',
-          ),
-          onTap: () => exportDeckToClipboard(context),
-        ),
-        ListTile(
-          leading: const Icon(Icons.download_outlined),
-          title: const Text('Importar backup (JSON)'),
-          onTap: () => importDeckFromDialog(context),
-        ),
-      ],
+    final cubit = context.read<AutoBackupCubit>();
+    return BlocBuilder<AutoBackupCubit, AutoBackupState>(
+      builder: (context, state) {
+        final theme = Theme.of(context);
+        final problem = state.problem;
+        return Column(
+          children: [
+            ListTile(
+              leading: Icon(
+                state.isOn
+                    ? Icons.cloud_done_outlined
+                    : Icons.cloud_off_outlined,
+              ),
+              title: const Text('Backup automático'),
+              subtitle: Text(
+                state.isOn
+                    ? _onText(state)
+                    : 'Desligado. Toque para escolher uma pasta do celular '
+                          '(ex.: Documentos). Guarda uma cópia por dia, dos '
+                          'últimos 7 dias.',
+              ),
+              isThreeLine: true,
+              trailing: state.busy
+                  ? const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
+                    )
+                  : state.isOn
+                  ? PopupMenuButton<_BackupAction>(
+                      tooltip: 'Opções do backup',
+                      onSelected: (action) => switch (action) {
+                        _BackupAction.now => _backupNow(context),
+                        _BackupAction.folder => cubit.chooseFolder(),
+                        _BackupAction.off => cubit.turnOff(),
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: _BackupAction.now,
+                          child: Text('Fazer backup agora'),
+                        ),
+                        PopupMenuItem(
+                          value: _BackupAction.folder,
+                          child: Text('Trocar a pasta'),
+                        ),
+                        PopupMenuItem(
+                          value: _BackupAction.off,
+                          child: Text('Desligar'),
+                        ),
+                      ],
+                    )
+                  : null,
+              onTap: state.isOn ? null : cubit.chooseFolder,
+            ),
+            if (problem != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(72, 0, 16, 8),
+                child: Text(
+                  problem,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Enviar uma cópia'),
+              subtitle: const Text(
+                'Para o Google Drive, e-mail… Protege seus cards se o '
+                'celular for perdido.',
+              ),
+              onTap: cubit.share,
+            ),
+            ListTile(
+              leading: const Icon(Icons.restore_rounded),
+              title: const Text('Restaurar backup'),
+              subtitle: const Text('De um arquivo, ou colando o JSON.'),
+              onTap: () => importDeckFromDialog(context),
+            ),
+            ListTile(
+              leading: const Icon(Icons.content_copy_rounded),
+              title: const Text('Copiar backup (JSON)'),
+              subtitle: const Text('Para a área de transferência.'),
+              onTap: () => exportDeckToClipboard(context),
+            ),
+          ],
+        );
+      },
     );
   }
+
+  Future<void> _backupNow(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (await context.read<AutoBackupCubit>().backupNow()) {
+      messenger.showSnackBar(const SnackBar(content: Text('Backup feito.')));
+    }
+  }
+
+  static String _onText(AutoBackupState state) {
+    final folder = state.folderLabel ?? 'pasta escolhida';
+    final last = state.lastBackupAt;
+    return 'Pasta: $folder. '
+        '${last == null ? 'Ainda sem cópia.' : 'Último: ${_when(last)}.'} '
+        'Guarda os últimos 7 dias.';
+  }
+
+  static String _when(DateTime at) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final day = DateTime(at.year, at.month, at.day);
+    final time = '${two(at.hour)}:${two(at.minute)}';
+    if (day == today) return 'hoje às $time';
+    if (day == today.subtract(const Duration(days: 1))) {
+      return 'ontem às $time';
+    }
+    return '${two(at.day)}/${two(at.month)} às $time';
+  }
 }
+
+enum _BackupAction { now, folder, off }

@@ -10,8 +10,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var backup: BackupChannel? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        backup = BackupChannel(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "dev.deivisonsilva.fluent_cards/system",
@@ -79,6 +82,14 @@ class MainActivity : FlutterActivity() {
                 }
             }
             result.error("unavailable", lastError?.message, null)
+        }
+    }
+
+    @Deprecated("Activity result API; FlutterActivity is not a ComponentActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (backup?.onActivityResult(requestCode, resultCode, data) != true) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
         }
     }
 

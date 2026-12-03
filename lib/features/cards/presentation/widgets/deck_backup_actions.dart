@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -89,6 +90,24 @@ class ImportDeckDialogState extends State<ImportDeckDialog> {
     super.dispose();
   }
 
+  /// A backup file (e.g. from the automatic backup folder).
+  Future<void> _importFromFile() async {
+    final backup = context.read<AutoBackupCubit?>();
+    if (backup == null) return;
+    final String? text;
+    try {
+      text = await backup.pickBackupFile();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Não consegui ler esse arquivo.')),
+      );
+      return;
+    }
+    if (!mounted || text == null) return;
+    Navigator.of(context).pop(text);
+  }
+
   Future<void> _importFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     if (!mounted) return;
@@ -100,11 +119,19 @@ class ImportDeckDialogState extends State<ImportDeckDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Importar deck (JSON)'),
+      title: const Text('Restaurar backup'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (context.read<AutoBackupCubit?>() != null) ...[
+            FilledButton.icon(
+              onPressed: _importFromFile,
+              icon: const Icon(Icons.folder_open_rounded),
+              label: const Text('Escolher arquivo'),
+            ),
+            const SizedBox(height: 8),
+          ],
           FilledButton.tonalIcon(
             onPressed: _importFromClipboard,
             icon: const Icon(Icons.content_paste_rounded),

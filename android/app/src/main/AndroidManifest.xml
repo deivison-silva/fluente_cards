@@ -10,6 +10,16 @@
         android:label="Fluent Cards"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Hands a backup copy to the app the user shares it with. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.backups"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/backup_share_paths"/>
+        </provider>
         <activity
             android:name=".MainActivity"
             android:exported="true"

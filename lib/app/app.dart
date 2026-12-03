@@ -2,6 +2,9 @@ import 'package:fluent_cards/app/app_shell.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
+import 'package:fluent_cards/features/backup/domain/backup_storage.dart';
+import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
+import 'package:fluent_cards/features/cards/data/deck_json_codec.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
@@ -36,6 +39,8 @@ class FluentCardsApp extends StatefulWidget {
     this.translator = const UnavailablePhraseTranslator(),
     this.phraseMemory,
     this.pronunciation,
+    this.backupStorage = const NoopBackupStorage(),
+    this.backupSettings,
   });
 
   final FlashcardRepository? repository;
@@ -65,6 +70,11 @@ class FluentCardsApp extends StatefulWidget {
   /// (tests).
   final PronunciationService? pronunciation;
 
+  /// Daily backups into a folder the user picks; nowhere when omitted
+  /// (tests), with settings in memory.
+  final BackupStorage backupStorage;
+  final BackupSettingsStore? backupSettings;
+
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
 }
@@ -76,6 +86,8 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
   late final PhraseAssistant _phraseAssistant;
   late final PronunciationService _pronunciation =
       widget.pronunciation ?? PronunciationService.unavailable();
+  late final AutoBackupCubit _autoBackup;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -103,10 +115,28 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
     // Cards may have become due while the app was closed, and a reboot can
     // have dropped the pending alarm.
     _scheduler.reschedule();
+
+    _autoBackup = AutoBackupCubit(
+      storage: widget.backupStorage,
+      settings: widget.backupSettings ?? InMemoryBackupSettingsStore(),
+      exportJson: _exportDeckJson,
+      clock: widget.clock,
+    )..start();
+    // Leaving the app saves today's reviews into today's backup.
+    _lifecycle = AppLifecycleListener(onHide: _autoBackup.onAppHidden);
   }
+
+  Future<String> _exportDeckJson() async => DeckJsonCodec.encode(
+    await _repository.getAllCards(),
+    reviews: await _repository.getReviewLogs(),
+    corrections: await _phraseAssistant.memory.all(),
+    exportedAt: (widget.clock ?? DateTime.now)(),
+  );
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _autoBackup.close();
     _profileCubit.close();
     super.dispose();
   }
@@ -124,8 +154,11 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
         RepositoryProvider<PhraseAssistant>.value(value: _phraseAssistant),
         RepositoryProvider<PronunciationService>.value(value: _pronunciation),
       ],
-      child: BlocProvider<ProfileCubit>.value(
-        value: _profileCubit,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<ProfileCubit>.value(value: _profileCubit),
+          BlocProvider<AutoBackupCubit>.value(value: _autoBackup),
+        ],
         child: BlocBuilder<ProfileCubit, ProfileSettings>(
           builder: (context, profile) => MaterialApp(
             title: 'Fluent Cards',

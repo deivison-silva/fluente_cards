@@ -1,6 +1,7 @@
 import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
+import 'package:fluent_cards/features/backup/data/android_backup_storage.dart';
 import 'package:fluent_cards/features/phrase_assist/data/drift_phrase_memory.dart';
 import 'package:fluent_cards/features/phrase_assist/data/mlkit_phrase_translator.dart';
 import 'package:fluent_cards/features/cards/data/drift/app_database.dart';
@@ -20,9 +21,8 @@ Future<void> main() async {
     ..warmUp();
 
   final database = await openAppDatabase();
-  final profileStore = SharedPrefsProfileStore(
-    await SharedPreferences.getInstance(),
-  );
+  final prefs = await SharedPreferences.getInstance();
+  final profileStore = SharedPrefsProfileStore(prefs);
   runApp(
     FluentCardsApp(
       repository: DriftFlashcardRepository(database),
@@ -34,6 +34,8 @@ Future<void> main() async {
       translator: MlKitPhraseTranslator(),
       phraseMemory: DriftPhraseMemory(database),
       pronunciation: pronunciation,
+      backupStorage: const AndroidBackupStorage(),
+      backupSettings: SharedPrefsBackupSettingsStore(prefs),
     ),
   );
 }
