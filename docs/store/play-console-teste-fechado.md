@@ -21,11 +21,12 @@ Arquivo para enviar: `build/app/outputs/bundle/release/app-release.aab`
 1. **Descubra se a conta é anterior a 13/11/2023.** Em Painel ou em
    *Publicar app de produção*, contas novas mostram o requisito de "teste
    fechado com 12 testadores por 14 dias". Se esse aviso **não** aparecer, a
-   conta é antiga: você pode ir direto para produção (passo 7) e o teste
+   conta é antiga: você pode ir direto para produção (passo 8) e o teste
    fechado fica opcional.
-2. *Configurações › Detalhes do desenvolvedor*: confirme o **e-mail** e o
-   **telefone** de contato (o Console manda códigos). Se pedir verificação
-   de identidade, faça agora: leva dias.
+2. **Hoje:** em *Configurações › Detalhes do desenvolvedor*, confirme o
+   **e-mail** e o **telefone** de contato (o Console manda códigos). Se
+   pedir verificação de identidade, faça também: leva dias, e sem ela nada
+   é publicado.
 3. **Declaração de comerciante**: escolha **não sou comerciante** (o app é
    gratuito e não vende nada).
 4. **Pergunte ao suporte sobre o prazo de inatividade** (*Ajuda › Fale
@@ -34,9 +35,12 @@ Arquivo para enviar: `build/app/outputs/bundle/release/app-release.aab`
    > um app num teste fechado (closed testing) conta como atividade, ou
    > preciso publicar em produção antes dessa data?
 
-   Até ter a resposta, conte com produção antes de 14/01. Com a conta nova,
-   o caminho seria: teste fechado aberto até ~10/12, 14 dias até ~24/12,
-   pedido de produção e revisão (até 7 dias, mais lenta no fim de ano).
+   Pela ajuda do Google, publicar no teste interno ou fechado parece
+   contar, e é por isso que a AAB vai primeiro ao teste interno (passo 5).
+   Mesmo assim, mantenha a pergunta e guarde a produção como plano
+   reserva. Com a conta nova, ele seria: teste fechado aberto até ~10/12,
+   14 dias até ~24/12, pedido de produção e revisão (até 7 dias, mais
+   lenta no fim de ano).
 
 ## 2. Criar o app
 
@@ -94,7 +98,28 @@ Cada item abaixo é uma tarefa do Painel:
   `-04-correcao`, `-05-inicio`.
 - Tablets: pode deixar sem. O app só não aparece em destaque para tablet.
 
-## 5. Teste fechado
+## 5. Teste interno (primeiro envio)
+
+A AAB vai primeiro ao teste interno: é o jeito mais rápido de ter uma
+versão publicada na conta, e serve de ensaio antes do teste fechado.
+
+*Testar e lançar › Teste › Teste interno*:
+
+1. **Testadores**: crie uma lista só com o seu e-mail (até 100 pessoas).
+2. **Criar nova versão**:
+   - Aceite a **Assinatura de apps do Google Play** (recomendado). Sua
+     chave vira a chave de upload.
+   - Envie `app-release.aab`. O Console deve mostrar **11 (1.8.0)**.
+   - Nome da versão `1.8.0` e as notas de *Notas da versão 1.8.0* em
+     [listing.md](listing.md).
+3. *Avançar › Salvar › Iniciar lançamento*. O teste interno costuma ficar
+   disponível em minutos ou poucas horas.
+4. Abra o link de participação e confira a página e a instalação. Cuidado
+   com o A12: a Play assina o app com a chave do Google, então ela não
+   instala por cima da cópia instalada por APK. Teste noutro aparelho ou
+   noutra conta, ou só confira a página.
+
+## 6. Teste fechado
 
 *Testar e lançar › Teste › Teste fechado*:
 
@@ -102,19 +127,15 @@ Cada item abaixo é uma tarefa do Painel:
 2. **Países/regiões**: Brasil (e outros, se tiver testadores fora).
 3. **Testadores**: *Criar lista de e-mails*, por exemplo "Testadores TI".
    Cole os e-mails separados por vírgula. Em *Feedback*, coloque seu e-mail.
-4. **Criar nova versão**:
-   - Na primeira vez, aceite a **Assinatura de apps do Google Play**
-     (recomendado). Sua chave vira a chave de upload.
-   - Envie `app-release.aab`. O Console deve mostrar **11 (1.8.0)**.
-   - Nome da versão: `1.8.0`.
-   - Notas da versão (`<pt-BR>`): o texto de *Notas da versão 1.8.0* em
-     [listing.md](listing.md).
+4. **Criar nova versão**: use *Promover versão* no teste interno, ou
+   escolha a mesma AAB na *Biblioteca de app bundles*. Não precisa enviar
+   o arquivo de novo.
 5. *Avançar › Salvar › Enviar para revisão* (ou *Iniciar lançamento*). Se o
    Console listar avisos, leia: avisos não impedem o envio, erros sim.
 6. A primeira revisão costuma levar de 1 a 7 dias. A versão só fica
    disponível depois dela.
 
-## 6. Durante os 14 dias
+## 7. Durante os 14 dias
 
 1. Depois da aprovação, copie o **link de participação** da aba
    *Testadores* e mande para a lista. O testador precisa: (a) estar com o
@@ -130,7 +151,7 @@ Cada item abaixo é uma tarefa do Painel:
 4. Se corrigir algo, suba uma versão nova no mesmo teste (versionCode 12,
    13…). Isso não zera a contagem.
 
-## 7. Produção
+## 8. Produção
 
 - **Conta antiga** (sem o requisito do teste): *Testar e lançar ›
   Produção › Criar nova versão*. Envie o mesmo AAB (ou promova a versão do
