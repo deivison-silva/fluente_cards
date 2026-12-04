@@ -90,7 +90,7 @@ class FluentCardsApp extends StatefulWidget {
 }
 
 class _FluentCardsAppState extends State<FluentCardsApp> {
-  late final FlashcardRepository _repository;
+  late final RemindingFlashcardRepository _repository;
   late final ReminderScheduler _scheduler;
   late final ProfileCubit _profileCubit;
   late final PhraseAssistant _phraseAssistant;
@@ -134,7 +134,13 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
       clock: widget.clock,
     )..start();
     // Leaving the app saves today's reviews into today's backup.
-    _lifecycle = AppLifecycleListener(onHide: _autoBackup.onAppHidden);
+    // A rating made just before leaving still updates the reminder.
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        _repository.flush();
+        _autoBackup.onAppHidden();
+      },
+    );
   }
 
   Future<String> _exportDeckJson() async => DeckJsonCodec.encode(
@@ -152,6 +158,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    _repository.dispose();
     _autoBackup.close();
     _profileCubit.close();
     super.dispose();

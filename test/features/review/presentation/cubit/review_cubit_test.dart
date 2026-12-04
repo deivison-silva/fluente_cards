@@ -160,6 +160,62 @@ void main() {
     );
 
     blocTest<ReviewCubit, ReviewState>(
+      'reloading a session in progress shows no spinner and starts afresh',
+      build: () => ReviewCubit(
+        repository: InMemoryFlashcardRepository(
+          seed: sampleCards,
+          clock: () => fixedNow,
+        ),
+        scheduler: SpacedRepetitionScheduler(clock: () => fixedNow),
+      ),
+      act: (cubit) async {
+        await cubit.loadDueCards();
+        cubit.revealAnswer();
+        await cubit.loadDueCards();
+      },
+      skip: 3,
+      expect: () => [
+        isA<ReviewInProgress>()
+            .having((s) => s.currentIndex, 'currentIndex', 0)
+            .having((s) => s.isAnswerVisible, 'isAnswerVisible', false)
+            .having((s) => s.session, 'session', 2),
+      ],
+    );
+
+    blocTest<ReviewCubit, ReviewState>(
+      'reloading an unchanged session keeps it on screen',
+      build: () => ReviewCubit(
+        repository: InMemoryFlashcardRepository(
+          seed: sampleCards,
+          clock: () => fixedNow,
+        ),
+        scheduler: SpacedRepetitionScheduler(clock: () => fixedNow),
+      ),
+      act: (cubit) async {
+        await cubit.loadDueCards();
+        await cubit.loadDueCards();
+      },
+      expect: () => [
+        const ReviewLoading(),
+        isA<ReviewInProgress>().having((s) => s.session, 'session', 1),
+      ],
+    );
+
+    blocTest<ReviewCubit, ReviewState>(
+      'reloading the empty screen shows no spinner',
+      build: () => ReviewCubit(
+        repository: InMemoryFlashcardRepository(
+          seed: [],
+          clock: () => fixedNow,
+        ),
+        scheduler: SpacedRepetitionScheduler(clock: () => fixedNow),
+      ),
+      seed: () => const ReviewEmpty(),
+      act: (cubit) => cubit.loadDueCards(),
+      expect: () => const <ReviewState>[],
+    );
+
+    blocTest<ReviewCubit, ReviewState>(
       'emits [ReviewLoading, ReviewFailure] when repository throws',
       build: () => ReviewCubit(
         repository: _FailingFlashcardRepository(),

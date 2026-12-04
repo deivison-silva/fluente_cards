@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
+import 'package:fluent_cards/features/pronunciation/domain/pronunciation.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
@@ -103,8 +104,9 @@ class ReviewPage extends StatelessWidget {
                     message: message,
                     onRetry: () => context.read<ReviewCubit>().loadDueCards(),
                   ),
-                  ReviewInProgress() => _ReviewSessionView(
-                    key: const ValueKey('review-session'),
+                  // A reload is a fresh session: new card state, new speech.
+                  ReviewInProgress(:final session) => _ReviewSessionView(
+                    key: ValueKey('review-session-$session'),
                     state: state,
                   ),
                 },
@@ -147,6 +149,7 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _recheckVoice);
+    _prefetchPronunciation();
     _autoSpeak();
   }
 
@@ -157,7 +160,18 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
     if (oldWidget.state.currentIndex != state.currentIndex) {
       _typed.clear();
       _dictation = null;
+      _prefetchPronunciation();
       _autoSpeak();
+    }
+  }
+
+  /// Transcribes this card and the next one ahead of the flip, so the back
+  /// face mounts complete instead of growing a frame later, mid-animation.
+  void _prefetchPronunciation() {
+    final service = context.read<PronunciationService>();
+    final end = math.min(state.currentIndex + 2, state.queue.length);
+    for (var i = state.currentIndex; i < end; i++) {
+      service.of(state.queue[i].front);
     }
   }
 
@@ -775,8 +789,13 @@ class _CheerBannerState extends State<_CheerBanner>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1900),
-  );
+  )..addStatusListener(_onStatus);
   String? _shown;
+
+  /// In the tree only while playing. In between, the pill is not built at
+  /// all; while it plays, frames only touch its opacity and scale layers
+  /// (no rebuilds), which matters on low-end GPUs.
+  bool _visible = false;
 
   late final Animation<double> _opacity = TweenSequence<double>([
     TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 12),
@@ -807,6 +826,11 @@ class _CheerBannerState extends State<_CheerBanner>
     if (oldWidget.eventKey != widget.eventKey) _play();
   }
 
+  void _onStatus(AnimationStatus status) {
+    final visible = status.isAnimating;
+    if (visible != _visible && mounted) setState(() => _visible = visible);
+  }
+
   void _play() {
     final message = widget.message;
     if (message == null) return;
@@ -822,36 +846,30 @@ class _CheerBannerState extends State<_CheerBanner>
 
   @override
   Widget build(BuildContext context) {
+    final shown = _shown;
+    if (!_visible || shown == null) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          if (_shown == null ||
-              _controller.isDismissed ||
-              _controller.isCompleted) {
-            return const SizedBox.shrink();
-          }
-          return Opacity(
-            opacity: _opacity.value,
-            child: Transform.scale(scale: _scale.value, child: child),
-          );
-        },
-        child: Center(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.inverseSurface,
-              borderRadius: BorderRadius.circular(999),
-              boxShadow: const [
-                BoxShadow(blurRadius: 10, color: Color(0x33000000)),
-              ],
-            ),
-            child: Text(
-              _shown ?? '',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onInverseSurface,
-                fontWeight: FontWeight.w700,
+      child: FadeTransition(
+        opacity: _opacity,
+        child: ScaleTransition(
+          scale: _scale,
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.inverseSurface,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: const [
+                  BoxShadow(blurRadius: 10, color: Color(0x33000000)),
+                ],
+              ),
+              child: Text(
+                shown,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onInverseSurface,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),

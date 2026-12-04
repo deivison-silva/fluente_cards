@@ -27,6 +27,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   final profileStore = SharedPrefsProfileStore(prefs);
   final profile = await profileStore.load();
+  final speaker = DeviceCardSpeaker();
   runApp(
     FluentCardsApp(
       repository: DriftFlashcardRepository(database),
@@ -35,7 +36,7 @@ Future<void> main() async {
       showOnboarding: !profile.onboardingSeen,
       links: const DeviceAppLinks(),
       notifier: LocalReviewNotifier(),
-      speaker: DeviceCardSpeaker(),
+      speaker: speaker,
       speechInput: DeviceSpeechInput(),
       translator: MlKitPhraseTranslator(),
       phraseMemory: DriftPhraseMemory(database),
@@ -44,4 +45,11 @@ Future<void> main() async {
       backupSettings: SharedPrefsBackupSettingsStore(prefs),
     ),
   );
+
+  // Looking for an English voice lists every voice of the engine (hundreds
+  // on Google's) on the UI thread. Done once, after launch has settled, so
+  // it never lands on the first card of a review.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    Future<void>.delayed(const Duration(seconds: 1), speaker.checkVoice);
+  });
 }

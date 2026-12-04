@@ -44,11 +44,23 @@ class ReviewCubit extends Cubit<ReviewState> {
   /// written (e.g. a double tap), which would record the review twice.
   bool _isBusy = false;
 
+  /// Bumped on every load, so a reloaded session is a new one on screen.
+  int _session = 0;
+
   /// Starts a session with today's share of the due cards. With [extra]
   /// the daily goal is already met and the user asked for another round.
+  ///
+  /// Reloads keep the current screen until the new one is ready: coming
+  /// back to the tab must not flash a spinner for a query that takes a few
+  /// milliseconds. Only the first load (and a retry after a failure) shows
+  /// the spinner.
   Future<void> loadDueCards({bool extra = false}) async {
     _lastUndo = null;
-    emit(const ReviewLoading());
+    if (state is! ReviewInProgress &&
+        state is! ReviewEmpty &&
+        state is! ReviewCompleted) {
+      emit(const ReviewLoading());
+    }
     try {
       emit(await _nextSessionState(extra: extra));
     } catch (error) {
@@ -102,6 +114,7 @@ class ReviewCubit extends Cubit<ReviewState> {
       );
     }
     return ReviewInProgress(
+      session: ++_session,
       queue: queue,
       currentIndex: 0,
       isAnswerVisible: false,

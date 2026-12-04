@@ -34,6 +34,7 @@ final class ReviewInProgress extends ReviewState {
     required this.queue,
     required this.currentIndex,
     required this.isAnswerVisible,
+    this.session = 0,
     this.canUndo = false,
     this.errorMessage,
     this.lastRating,
@@ -42,6 +43,8 @@ final class ReviewInProgress extends ReviewState {
     this.againCount = 0,
   });
 
+  /// Which load started this session; a reload gives a new one.
+  final int session;
   final List<Flashcard> queue;
   final int currentIndex;
   final bool isAnswerVisible;
@@ -75,6 +78,7 @@ final class ReviewInProgress extends ReviewState {
     int? againCount,
   }) {
     return ReviewInProgress(
+      session: session,
       queue: queue ?? this.queue,
       currentIndex: currentIndex ?? this.currentIndex,
       isAnswerVisible: isAnswerVisible ?? this.isAnswerVisible,
@@ -88,6 +92,8 @@ final class ReviewInProgress extends ReviewState {
   }
 
   @override
+  // [session] is left out on purpose: a reload that finds exactly the same
+  // session is not emitted, so the screen (and the card being read) stays.
   List<Object?> get props => [
     queue,
     currentIndex,
