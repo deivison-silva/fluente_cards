@@ -78,10 +78,12 @@
     <strong>no próprio celular</strong>: o texto que você traduz não é
     enviado para a internet. Na primeira tradução, o app baixa os modelos
     de idioma dos servidores do Google (cerca de 60 MB, uma única vez).
-    Como outros componentes do Google, o ML Kit pode enviar ao Google
-    informações técnicas de uso e de desempenho, como diagnósticos e dados
-    do aparelho, para manter o serviço funcionando. Essas informações não
-    incluem as frases que você traduz.
+    Para diagnóstico e estatísticas de uso, o ML Kit envia ao Google, de
+    forma criptografada, informações técnicas: modelo e versão do Android
+    do aparelho, versão do app, identificadores de instalação, os idiomas
+    configurados, tempos de resposta e códigos de erro. Segundo o Google,
+    esses dados não são repassados a terceiros. Eles não incluem as frases
+    que você traduz.
   </p>
   <p>
     A leitura das frases em voz alta usa o mecanismo de voz (text-to-speech)
