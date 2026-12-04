@@ -93,6 +93,7 @@ void main() {
               front: 'd',
               back: 'd',
               tag: 'Reunião',
+              repetitions: 1,
               nextReviewAt: fixedNow.add(const Duration(days: 3)),
             ),
             Flashcard(
@@ -100,6 +101,7 @@ void main() {
               front: 'e',
               back: 'e',
               tag: 'Reunião',
+              repetitions: 1,
               nextReviewAt: fixedNow.add(const Duration(days: 1)),
             ),
           ],

@@ -107,6 +107,22 @@ void main() {
       // A RenderFlex overflow would be reported as an exception.
       expect(tester.takeException(), isNull);
       expect(find.text('Bom'), findsOneWidget);
+
+      // The answer does not fit: the card shows there is more below,
+      // instead of looking cut off.
+      const moreBelow = ValueKey('card-more-below');
+      const moreAbove = ValueKey('card-more-above');
+      expect(find.byKey(moreBelow), findsOneWidget);
+      expect(find.byKey(moreAbove), findsNothing);
+
+      // Scrolled to the end: nothing hidden below, the top shows more.
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -2000),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(moreBelow), findsNothing);
+      expect(find.byKey(moreAbove), findsOneWidget);
     },
   );
 
@@ -193,6 +209,7 @@ void main() {
           id: '1',
           front: 'Later',
           back: 'Depois',
+          repetitions: 1,
           nextReviewAt: now.add(const Duration(minutes: 30)),
         ),
       ],
@@ -230,6 +247,7 @@ void main() {
           id: '1',
           front: 'Soon',
           back: 'Logo',
+          repetitions: 1,
           nextReviewAt: start.add(const Duration(seconds: 30)),
         ),
       ],

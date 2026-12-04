@@ -93,6 +93,7 @@ class ReviewCubit extends Cubit<ReviewState> {
             goal: goal,
             reviewedToday: (await _activity(_scheduler.clock())).reviewedToday,
             extra: extra,
+            upcoming: extra ? const [] : await _upcomingNewCards(),
           );
     if (queue.isEmpty) {
       return ReviewEmpty(
@@ -105,6 +106,22 @@ class ReviewCubit extends Cubit<ReviewState> {
       currentIndex: 0,
       isAnswerVisible: false,
     );
+  }
+
+  Future<List<Flashcard>> _upcomingNewCards() async {
+    try {
+      return upcomingNewCards(
+        cards: await _repository.getAllCards(),
+        reviewedIds: {
+          for (final log in await _repository.getReviewLogs()) log.cardId,
+        },
+        now: _scheduler.clock(),
+      );
+    } catch (error) {
+      // Only fills the goal; the due cards still make a session.
+      log('FluentCards: failed to load upcoming cards', error: error);
+      return const [];
+    }
   }
 
   /// Next card to become due in the future. Cards already due but held back

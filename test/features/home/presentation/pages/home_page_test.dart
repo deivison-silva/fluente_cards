@@ -24,6 +24,7 @@ void main() {
             front: 'Already reviewed card',
             back: 'Card já revisado',
             tag: 'Tech',
+            repetitions: 1,
             nextReviewAt: fixedNow.add(const Duration(days: 2)),
           ),
         ],
@@ -42,6 +43,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Could you walk me through this?'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'first day: the starter deck fills the default goal, not just one batch',
+    (tester) async {
+      // Fresh install: 5 starter phrases are due, the goal is 10.
+      final repository = InMemoryFlashcardRepository(clock: () => fixedNow);
+
+      await tester.pumpWidget(
+        FluentCardsApp(repository: repository, clock: () => fixedNow),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('10 cards pra hoje'), findsOneWidget);
+
+      await tester.tap(find.text('Iniciar revisão'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Card 1 de 10'), findsOneWidget);
     },
   );
 
@@ -73,6 +94,7 @@ void main() {
           id: '1',
           front: 'Future card',
           back: 'Card futuro',
+          repetitions: 1,
           nextReviewAt: fixedNow.add(const Duration(days: 1)),
         ),
       ],

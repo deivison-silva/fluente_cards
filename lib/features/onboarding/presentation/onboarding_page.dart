@@ -585,8 +585,9 @@ class _RoutineStep extends StatelessWidget {
       title: 'Um pouco por dia, todo dia',
       lead:
           'Você já começa com $starterDeckSize frases do dia a dia em '
-          'tecnologia, da daily à entrevista: $starterCardsPerDay novas por '
-          'dia. Revise as de hoje e crie as suas na Biblioteca.',
+          'tecnologia, da daily à entrevista. As novas entram aos poucos, '
+          'junto com as revisões, até completar a sua meta. Crie também as '
+          'suas na Biblioteca.',
       children: [
         _Point(
           Icons.flag_rounded,

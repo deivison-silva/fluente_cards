@@ -19,7 +19,7 @@ Material para colar no Play Console. Idioma padrão da página: **português (Br
 > O Fluent Cards é um app de flashcards para quem trabalha com tecnologia e quer treinar as frases que usa no trabalho: o status da daily, os comentários de code review, as reuniões e as entrevistas.
 >
 > COMECE COM FRASES DE TI
-> O app já vem com 80 frases com tradução, de "I don't have any blockers right now" a "Could you split this pull request into smaller ones?". São 5 novas por dia, começando pela daily.
+> O app já vem com 80 frases com tradução, de "I don't have any blockers right now" a "Could you split this pull request into smaller ones?". As novas entram aos poucos, junto com as revisões, começando pela daily.
 >
 > CRIE CARDS FALANDO PORTUGUÊS
 > Diga a frase que você precisa e o app traduz para o inglês no próprio celular. O inglês é traduzido de volta para você conferir o sentido, e o editor avisa alguns erros comuns de quem parte do português, como a ordem da pergunta indireta. Corrigiu uma tradução? O app guarda a sua versão para as próximas vezes.

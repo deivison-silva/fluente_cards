@@ -3,6 +3,7 @@ import 'dart:developer';
 import 'package:fluent_cards/features/cards/domain/repositories/flashcard_repository.dart';
 import 'package:fluent_cards/features/cards/domain/review_streak.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
+import 'package:fluent_cards/features/review/domain/daily_queue.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class HomeCubit extends Cubit<HomeState> {
@@ -25,6 +26,9 @@ class HomeCubit extends Cubit<HomeState> {
       final now = _clock();
       final allCards = await _repository.getAllCards();
       final reviewTimestamps = await _repository.getReviewTimestamps();
+      final reviewedIds = {
+        for (final log in await _repository.getReviewLogs()) log.cardId,
+      };
 
       var dueCount = 0;
       var learningDueCount = 0;
@@ -57,6 +61,11 @@ class HomeCubit extends Cubit<HomeState> {
         HomeLoaded(
           dueCount: dueCount,
           learningDueCount: learningDueCount,
+          upcomingNewCount: upcomingNewCards(
+            cards: allCards,
+            reviewedIds: reviewedIds,
+            now: now,
+          ).length,
           totalCount: allCards.length,
           upToDateCount: allCards.length - dueCount,
           dueByTag: Map<String, int>.unmodifiable(orderedTags),

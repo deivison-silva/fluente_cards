@@ -32,6 +32,7 @@ void main() {
           id: '1',
           front: 'Keep me posted',
           back: 'Me mantenha informado',
+          repetitions: 1,
           nextReviewAt: DateTime(2026, 11, 25, 9),
         ),
       ],

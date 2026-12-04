@@ -109,6 +109,7 @@ class _HomeLoadedView extends StatelessWidget {
       otherDue: state.dueCount - state.learningDueCount,
       goal: profile.dailyGoal,
       reviewedToday: state.reviewedTodayCount,
+      upcomingNew: state.upcomingNewCount,
     );
 
     // Keeps "Próxima rodada em X" and the greeting current, and reloads the
@@ -327,7 +328,8 @@ class _DailyHeroCard extends StatelessWidget {
       );
     }
 
-    if (state.dueCount == 0) {
+    // Nothing due and no new card left to fill the goal.
+    if (state.dueCount == 0 && queue.today == 0) {
       return Card(
         elevation: 0,
         color: theme.colorScheme.secondaryContainer,

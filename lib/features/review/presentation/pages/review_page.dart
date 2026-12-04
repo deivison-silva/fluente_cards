@@ -1181,61 +1181,178 @@ class _CardFace extends StatelessWidget {
         // the card instead of overflowing it. The min height keeps short
         // content vertically centered.
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            // Room at the top for the speaker buttons over the corner.
-            padding: const EdgeInsets.fromLTRB(24, 52, 24, 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.hasBoundedHeight
-                    ? math.max(0, constraints.maxHeight - 76)
-                    : 0,
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (showAnswer && dictation != null) ...[
-                    _DictationResultView(dictation!, spoken: spoken),
-                    const SizedBox(height: 20),
-                  ],
-                  Text(
-                    card.front,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      height: 1.3,
-                    ),
-                  ),
-                  if (showAnswer) ...[
-                    const SizedBox(height: 12),
-                    PronunciationView(card.front),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
-                      child: Divider(),
-                    ),
+          builder: (context, constraints) => _ScrollHints(
+            topFade: 52,
+            builder: (controller) => SingleChildScrollView(
+              controller: controller,
+              // Room at the top for the speaker buttons over the corner.
+              padding: const EdgeInsets.fromLTRB(24, 52, 24, 24),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.hasBoundedHeight
+                      ? math.max(0, constraints.maxHeight - 76)
+                      : 0,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (showAnswer && dictation != null) ...[
+                      _DictationResultView(dictation!, spoken: spoken),
+                      const SizedBox(height: 20),
+                    ],
                     Text(
-                      card.back,
+                      card.front,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
+                      style: theme.textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
                       ),
                     ),
-                  ] else
-                    Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: Text(
-                        FunCopy.cardHint,
+                    if (showAnswer) ...[
+                      const SizedBox(height: 12),
+                      PronunciationView(card.front),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20),
+                        child: Divider(),
+                      ),
+                      Text(
+                        card.back,
                         textAlign: TextAlign.center,
-                        style: theme.textTheme.bodySmall?.copyWith(
+                        style: theme.textTheme.titleMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
+                          height: 1.35,
                         ),
                       ),
-                    ),
-                ],
+                    ] else
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Text(
+                          FunCopy.cardHint,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Scrolls a card's content and shows when part of it is hidden: a soft
+/// fade over the edge that hides text, and the scrollbar while there is
+/// something to scroll. Without them a long answer just looks cut off.
+/// Plain gradients, no layers: cheap on low-end phones.
+class _ScrollHints extends StatefulWidget {
+  const _ScrollHints({required this.builder, this.topFade = 32});
+
+  final Widget Function(ScrollController controller) builder;
+
+  /// Height of the top fade: it also covers the room under the speaker
+  /// buttons, so scrolled text does not run behind them.
+  final double topFade;
+
+  @override
+  State<_ScrollHints> createState() => _ScrollHintsState();
+}
+
+class _ScrollHintsState extends State<_ScrollHints> {
+  final _controller = ScrollController();
+  var _moreAbove = false;
+  var _moreBelow = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The first layout sends no notification: check once it is done.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _controller.hasClients) _update(_controller.position);
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _update(ScrollMetrics metrics) {
+    final above = metrics.extentBefore > 1;
+    final below = metrics.extentAfter > 1;
+    if (above != _moreAbove || below != _moreBelow) {
+      setState(() {
+        _moreAbove = above;
+        _moreBelow = below;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final background = theme.cardTheme.color ?? theme.colorScheme.surface;
+
+    Widget fade({
+      required Key key,
+      required bool top,
+      required double height,
+    }) => Positioned(
+      key: key,
+      top: top ? 0 : null,
+      bottom: top ? null : 0,
+      left: 0,
+      right: 0,
+      height: height,
+      child: IgnorePointer(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+              end: top ? Alignment.bottomCenter : Alignment.topCenter,
+              colors: [background, background.withValues(alpha: 0)],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        _update(n.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          _update(n.metrics);
+          return false;
+        },
+        child: Stack(
+          children: [
+            Scrollbar(
+              controller: _controller,
+              thumbVisibility: _moreAbove || _moreBelow,
+              child: widget.builder(_controller),
+            ),
+            if (_moreAbove)
+              fade(
+                key: const ValueKey('card-more-above'),
+                top: true,
+                height: widget.topFade,
+              ),
+            if (_moreBelow)
+              fade(
+                key: const ValueKey('card-more-below'),
+                top: false,
+                height: 56,
+              ),
+          ],
         ),
       ),
     );
