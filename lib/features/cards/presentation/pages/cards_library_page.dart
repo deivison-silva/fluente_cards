@@ -48,6 +48,19 @@ class _CardsLibraryPageState extends State<CardsLibraryPage> {
       tag: result.tag,
     );
     if (!mounted || !created) return;
+    await _confirmSaved(
+      result,
+      done: 'Card adicionado',
+      plainDone: 'Card adicionado à biblioteca.',
+    );
+  }
+
+  /// Learns from the panel's proposal (if any), then says so.
+  Future<void> _confirmSaved(
+    CardFormResult result, {
+    required String done,
+    required String plainDone,
+  }) async {
     final learned = await _learnFrom(result);
     if (!mounted) return;
     HapticFeedback.lightImpact();
@@ -57,11 +70,10 @@ class _CardsLibraryPageState extends State<CardsLibraryPage> {
         SnackBar(
           content: Text(switch (learned) {
             LearnOutcome.learned =>
-              'Card adicionado. Guardei sua correção para as próximas '
-                  'traduções.',
+              '$done. Guardei sua correção para as próximas traduções.',
             LearnOutcome.updated =>
-              'Card adicionado. Atualizei sua versão salva dessa frase.',
-            LearnOutcome.none => 'Card adicionado à biblioteca.',
+              '$done. Atualizei sua versão salva dessa frase.',
+            LearnOutcome.none => plainDone,
           }),
           duration: Duration(seconds: learned == LearnOutcome.none ? 2 : 3),
         ),
@@ -97,15 +109,11 @@ class _CardsLibraryPageState extends State<CardsLibraryPage> {
       tag: result.tag,
     );
     if (!mounted || !updated) return;
-    HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Alterações salvas.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
+    await _confirmSaved(
+      result,
+      done: 'Alterações salvas',
+      plainDone: 'Alterações salvas.',
+    );
   }
 
   Future<void> _confirmDelete(Flashcard card) async {

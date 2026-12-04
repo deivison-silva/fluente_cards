@@ -23,11 +23,13 @@ Future<void> main() async {
   final database = await openAppDatabase();
   final prefs = await SharedPreferences.getInstance();
   final profileStore = SharedPrefsProfileStore(prefs);
+  final profile = await profileStore.load();
   runApp(
     FluentCardsApp(
       repository: DriftFlashcardRepository(database),
       profileStore: profileStore,
-      initialProfile: await profileStore.load(),
+      initialProfile: profile,
+      showOnboarding: !profile.onboardingSeen,
       notifier: LocalReviewNotifier(),
       speaker: DeviceCardSpeaker(),
       speechInput: DeviceSpeechInput(),

@@ -13,11 +13,22 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 /// rewritten in standard Portuguese and translated on the phone, with the
 /// English translated back so the meaning can be checked.
 class PortugueseAssistPanel extends StatefulWidget {
-  const PortugueseAssistPanel({super.key, required this.onSuggestion});
+  const PortugueseAssistPanel({
+    super.key,
+    required this.onSuggestion,
+    this.initialText = '',
+    this.title = 'Criar a partir do português',
+    this.subtitle = 'Fale ou digite a frase que você quer aprender.',
+  });
 
   /// A new English proposal for the card (its back is
   /// [PhraseSuggestion.portuguese], what the user meant).
   final ValueChanged<PhraseSuggestion> onSuggestion;
+
+  /// Portuguese already in the field (editing: the card's back).
+  final String initialText;
+  final String title;
+  final String subtitle;
 
   @override
   State<PortugueseAssistPanel> createState() => _PortugueseAssistPanelState();
@@ -29,7 +40,7 @@ class _PortugueseAssistPanelState extends State<PortugueseAssistPanel> {
   late final SpeechInput _speech = context.read<SpeechInput>();
   late final PhraseAssistant _assistant = context.read<PhraseAssistant>();
   late final CardSpeaker _speaker = context.read<CardSpeaker>();
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialText);
 
   _Phase _phase = _Phase.idle;
   String? _problem;
@@ -247,7 +258,7 @@ class _PortugueseAssistPanelState extends State<PortugueseAssistPanel> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Criar a partir do português',
+                    widget.title,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -257,7 +268,7 @@ class _PortugueseAssistPanelState extends State<PortugueseAssistPanel> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Fale ou digite a frase que você quer aprender.',
+              widget.subtitle,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

@@ -16,6 +16,7 @@ import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
 import 'package:fluent_cards/features/notifications/data/reminding_flashcard_repository.dart';
 import 'package:fluent_cards/features/notifications/domain/reminder_scheduler.dart';
 import 'package:fluent_cards/features/notifications/domain/review_notifier.dart';
+import 'package:fluent_cards/features/onboarding/presentation/onboarding_page.dart';
 import 'package:fluent_cards/features/profile/data/in_memory_profile_store.dart';
 import 'package:fluent_cards/features/pronunciation/domain/pronunciation.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
@@ -41,6 +42,7 @@ class FluentCardsApp extends StatefulWidget {
     this.pronunciation,
     this.backupStorage = const NoopBackupStorage(),
     this.backupSettings,
+    this.showOnboarding = false,
   });
 
   final FlashcardRepository? repository;
@@ -75,6 +77,9 @@ class FluentCardsApp extends StatefulWidget {
   final BackupStorage backupStorage;
   final BackupSettingsStore? backupSettings;
 
+  /// Opens on the first-use tutorial (a fresh install) instead of Início.
+  final bool showOnboarding;
+
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
 }
@@ -88,6 +93,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
       widget.pronunciation ?? PronunciationService.unavailable();
   late final AutoBackupCubit _autoBackup;
   late final AppLifecycleListener _lifecycle;
+  late bool _onboarding = widget.showOnboarding;
 
   @override
   void initState() {
@@ -133,6 +139,11 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
     exportedAt: (widget.clock ?? DateTime.now)(),
   );
 
+  void _finishOnboarding() {
+    setState(() => _onboarding = false);
+    _profileCubit.markOnboardingSeen();
+  }
+
   @override
   void dispose() {
     _lifecycle.dispose();
@@ -166,33 +177,35 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
             theme: AppTheme.light(seed: profile.accentColor),
             darkTheme: AppTheme.dark(seed: profile.accentColor),
             themeMode: profile.themeMode,
-            home: MultiBlocProvider(
-              providers: [
-                BlocProvider(
-                  create: (context) => HomeCubit(
-                    repository: context.read<FlashcardRepository>(),
-                    clock: clock,
-                  )..loadSummary(),
-                ),
-                BlocProvider(
-                  create: (context) => ReviewCubit(
-                    repository: context.read<FlashcardRepository>(),
-                    scheduler: SpacedRepetitionScheduler(
-                      clock: clock ?? DateTime.now,
-                    ),
-                    dailyGoal: () => _profileCubit.state.dailyGoal,
-                  )..loadDueCards(),
-                ),
-                BlocProvider(
-                  create: (context) => CardsLibraryCubit(
-                    repository: context.read<FlashcardRepository>(),
-                    phraseMemory: _phraseAssistant.memory,
-                    clock: clock,
-                  )..loadCards(),
-                ),
-              ],
-              child: AppShell(initialIndex: widget.initialTabIndex),
-            ),
+            home: _onboarding
+                ? OnboardingPage(onDone: _finishOnboarding)
+                : MultiBlocProvider(
+                    providers: [
+                      BlocProvider(
+                        create: (context) => HomeCubit(
+                          repository: context.read<FlashcardRepository>(),
+                          clock: clock,
+                        )..loadSummary(),
+                      ),
+                      BlocProvider(
+                        create: (context) => ReviewCubit(
+                          repository: context.read<FlashcardRepository>(),
+                          scheduler: SpacedRepetitionScheduler(
+                            clock: clock ?? DateTime.now,
+                          ),
+                          dailyGoal: () => _profileCubit.state.dailyGoal,
+                        )..loadDueCards(),
+                      ),
+                      BlocProvider(
+                        create: (context) => CardsLibraryCubit(
+                          repository: context.read<FlashcardRepository>(),
+                          phraseMemory: _phraseAssistant.memory,
+                          clock: clock,
+                        )..loadCards(),
+                      ),
+                    ],
+                    child: AppShell(initialIndex: widget.initialTabIndex),
+                  ),
           ),
         ),
       ),

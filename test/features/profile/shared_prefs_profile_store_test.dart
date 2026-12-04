@@ -29,6 +29,7 @@ void main() {
       quietHoursEnabled: true,
       quietStartMinutes: 23 * 60,
       quietEndMinutes: 6 * 60,
+      onboardingSeen: true,
     );
     await store.save(settings);
     expect(await store.load(), settings);

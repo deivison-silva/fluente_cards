@@ -1,3 +1,4 @@
+import 'package:fluent_cards/features/onboarding/presentation/onboarding_page.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
@@ -123,6 +124,20 @@ class ProfilePage extends StatelessWidget {
                 _Section(
                   title: 'Sobre',
                   children: [
+                    ListTile(
+                      leading: const Icon(Icons.tour_outlined),
+                      title: const Text('Como usar o app'),
+                      subtitle: const Text(
+                        'O tutorial do primeiro uso: recursos e dicas.',
+                      ),
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (routeContext) => OnboardingPage(
+                            onDone: () => Navigator.of(routeContext).pop(),
+                          ),
+                        ),
+                      ),
+                    ),
                     ListTile(
                       leading: const Icon(Icons.info_outline_rounded),
                       title: const Text('Licenças'),

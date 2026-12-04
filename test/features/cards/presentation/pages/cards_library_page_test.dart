@@ -104,6 +104,7 @@ void main() {
       find.widgetWithText(TextFormField, 'Frente (inglês)'),
       'Break down the feature',
     );
+    await tester.ensureVisible(find.text('Salvar alterações'));
     await tester.tap(find.text('Salvar alterações'));
     await tester.pumpAndSettle();
 

@@ -21,6 +21,7 @@ class SharedPrefsProfileStore implements ProfileStore {
   static const _autoSpeak = 'profile.autoSpeak';
   static const _pace = 'profile.voicePace';
   static const _reviewMode = 'profile.reviewMode';
+  static const _onboarding = 'profile.onboardingSeen';
 
   /// Before the review modes, listening was an on/off setting.
   static const _oldListening = 'profile.listeningMode';
@@ -62,6 +63,7 @@ class SharedPrefsProfileStore implements ProfileStore {
           (_prefs.getBool(_oldListening) == true
               ? ReviewMode.listening
               : defaults.reviewMode),
+      onboardingSeen: _prefs.getBool(_onboarding) ?? defaults.onboardingSeen,
     );
   }
 
@@ -81,6 +83,7 @@ class SharedPrefsProfileStore implements ProfileStore {
       _prefs.setBool(_autoSpeak, settings.autoSpeak),
       _prefs.setString(_pace, settings.voicePace.name),
       _prefs.setString(_reviewMode, settings.reviewMode.name),
+      _prefs.setBool(_onboarding, settings.onboardingSeen),
     ]);
   }
 

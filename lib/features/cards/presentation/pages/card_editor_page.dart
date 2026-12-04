@@ -38,7 +38,7 @@ class _CardEditorPageState extends State<CardEditorPage> {
 
   bool get _isEditing => widget.initialCard != null;
 
-  /// Last proposal from the Portuguese panel (new cards only).
+  /// Last proposal from the Portuguese panel.
   PhraseSuggestion? _suggestion;
 
   @override
@@ -59,6 +59,17 @@ class _CardEditorPageState extends State<CardEditorPage> {
     _backController.dispose();
     _tagController.dispose();
     super.dispose();
+  }
+
+  /// Editing: drops the new translation and brings the card back as it was.
+  void _restoreOriginal() {
+    final card = widget.initialCard;
+    if (card == null) return;
+    setState(() {
+      _suggestion = null;
+      _frontController.text = card.front;
+      _backController.text = card.back;
+    });
   }
 
   void _submit() {
@@ -86,22 +97,40 @@ class _CardEditorPageState extends State<CardEditorPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!_isEditing) ...[
-                  PortugueseAssistPanel(
-                    onSuggestion: (suggestion) => setState(() {
-                      _suggestion = suggestion;
-                      _frontController.text = suggestion.english;
-                      // The back keeps exactly what the user meant.
-                      _backController.text = suggestion.portuguese;
-                    }),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Confira e ajuste antes de salvar:',
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 12),
-                ],
+                PortugueseAssistPanel(
+                  initialText: widget.initialCard?.back ?? '',
+                  title: _isEditing
+                      ? 'Refazer a partir do português'
+                      : 'Criar a partir do português',
+                  subtitle: _isEditing
+                      ? 'O verso já está aqui. Ajuste a frase (ou fale de '
+                            'novo) e traduza outra vez.'
+                      : 'Fale ou digite a frase que você quer aprender.',
+                  onSuggestion: (suggestion) => setState(() {
+                    _suggestion = suggestion;
+                    _frontController.text = suggestion.english;
+                    // The back keeps exactly what the user meant.
+                    _backController.text = suggestion.portuguese;
+                  }),
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Confira e ajuste antes de salvar:',
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                    if (_isEditing && _suggestion != null)
+                      TextButton.icon(
+                        onPressed: _restoreOriginal,
+                        icon: const Icon(Icons.undo_rounded, size: 18),
+                        label: const Text('Voltar ao original'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _frontController,
                   decoration: InputDecoration(

@@ -71,6 +71,7 @@ class ProfileSettings extends Equatable {
     this.autoSpeak = true,
     this.voicePace = VoicePace.calm,
     this.reviewMode = ReviewMode.reading,
+    this.onboardingSeen = false,
   });
 
   static const int defaultDailyGoal = 20;
@@ -96,6 +97,9 @@ class ProfileSettings extends Equatable {
   final VoicePace voicePace;
 
   final ReviewMode reviewMode;
+
+  /// The first-use tutorial was shown (and finished or skipped).
+  final bool onboardingSeen;
 
   Color get accentColor => accentPalette[accentIndex % accentPalette.length];
 
@@ -126,6 +130,7 @@ class ProfileSettings extends Equatable {
     bool? autoSpeak,
     VoicePace? voicePace,
     ReviewMode? reviewMode,
+    bool? onboardingSeen,
   }) {
     return ProfileSettings(
       displayName: displayName ?? this.displayName,
@@ -141,6 +146,7 @@ class ProfileSettings extends Equatable {
       autoSpeak: autoSpeak ?? this.autoSpeak,
       voicePace: voicePace ?? this.voicePace,
       reviewMode: reviewMode ?? this.reviewMode,
+      onboardingSeen: onboardingSeen ?? this.onboardingSeen,
     );
   }
 
@@ -159,5 +165,6 @@ class ProfileSettings extends Equatable {
     autoSpeak,
     voicePace,
     reviewMode,
+    onboardingSeen,
   ];
 }

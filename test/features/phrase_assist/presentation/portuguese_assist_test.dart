@@ -2,6 +2,7 @@ import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
+import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_key.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_memory.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_translator.dart';
@@ -225,21 +226,105 @@ void main() {
     expect(speech.settingsOpened, 1);
   });
 
-  testWidgets('editing an existing card has no Portuguese panel', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      FluentCardsApp(
-        repository: InMemoryFlashcardRepository(clock: () => fixedNow),
-        clock: () => fixedNow,
-        initialTabIndex: 2,
-      ),
+  group('editing a card', () {
+    const literal = PhraseTranslation(
+      english: 'I am of good',
+      backToPortuguese: 'Eu sou de bom',
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Editar card').first);
-    await tester.pumpAndSettle();
 
-    expect(find.text('Criar a partir do português'), findsNothing);
+    Future<void> openEditCard(
+      WidgetTester tester, {
+      required PhraseTranslator translator,
+      PhraseMemory? memory,
+    }) async {
+      tester.view.physicalSize = const Size(800, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        FluentCardsApp(
+          repository: InMemoryFlashcardRepository(
+            seed: [
+              Flashcard(
+                id: 'c1',
+                front: 'I am fine',
+                back: 'tô de boa',
+                nextReviewAt: fixedNow,
+              ),
+            ],
+            clock: () => fixedNow,
+          ),
+          clock: () => fixedNow,
+          initialTabIndex: 2,
+          translator: translator,
+          phraseMemory: memory,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Editar card'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the panel starts from the card\'s back', (tester) async {
+      await openEditCard(
+        tester,
+        translator: _FakeTranslator(TranslatorStatus.ready, {}),
+      );
+
+      expect(find.text('Refazer a partir do português'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Em português'))
+            .controller!
+            .text,
+        'tô de boa',
+      );
+      // Nothing changed yet: nothing to undo.
+      expect(find.text('Voltar ao original'), findsNothing);
+    });
+
+    testWidgets('translating again fills the fields and can be undone', (
+      tester,
+    ) async {
+      await openEditCard(
+        tester,
+        translator: _FakeTranslator(TranslatorStatus.ready, {
+          'estou de boa': literal,
+        }),
+      );
+      await tester.tap(find.text('Traduzir para inglês'));
+      await tester.pumpAndSettle();
+
+      expect(fieldText(tester, 'Frente (inglês)'), 'I am of good');
+      await tester.tap(find.text('Voltar ao original'));
+      await tester.pumpAndSettle();
+      expect(fieldText(tester, 'Frente (inglês)'), 'I am fine');
+      expect(fieldText(tester, 'Verso (tradução)'), 'tô de boa');
+      expect(find.text('Voltar ao original'), findsNothing);
+    });
+
+    testWidgets('a fixed translation is saved and learned', (tester) async {
+      final memory = InMemoryPhraseMemory();
+      await openEditCard(
+        tester,
+        translator: _FakeTranslator(TranslatorStatus.ready, {
+          'estou de boa': literal,
+        }),
+        memory: memory,
+      );
+      await tester.tap(find.text('Traduzir para inglês'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Frente (inglês)'),
+        "I'm good",
+      );
+      await tester.ensureVisible(find.text('Salvar alterações'));
+      await tester.tap(find.text('Salvar alterações'));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Alterações salvas. Guardei'), findsOneWidget);
+      expect(find.text("I'm good"), findsOneWidget);
+      expect((await memory.all()).single.english, "I'm good");
+    });
   });
 
   group('learning from corrections', () {
