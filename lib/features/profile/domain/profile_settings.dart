@@ -81,7 +81,7 @@ class ProfileSettings extends Equatable {
     this.backupNudgeSnoozedUntil,
   });
 
-  static const int defaultDailyGoal = 20;
+  static const int defaultDailyGoal = 10;
   static const int minDailyGoal = 5;
   static const int maxDailyGoal = 100;
 

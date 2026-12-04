@@ -65,7 +65,7 @@ void main() {
     await openProfile(tester);
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('Meta diária: 0 de 20'), findsOneWidget);
+    expect(find.text('Meta diária: 0 de 10'), findsOneWidget);
   });
 
   testWidgets('notifications: denied permission leaves them off', (

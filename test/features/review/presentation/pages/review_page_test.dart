@@ -61,7 +61,7 @@ void main() {
       find.text('Sequência começou! Volta amanhã pra manter 🔥'),
       findsOneWidget,
     );
-    expect(find.text('Faltam 19 cards pra meta de hoje 👀'), findsOneWidget);
+    expect(find.text('Faltam 9 cards pra meta de hoje 👀'), findsOneWidget);
   });
 
   testWidgets(
