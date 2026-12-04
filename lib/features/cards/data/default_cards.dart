@@ -1,8 +1,9 @@
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 
 /// How many starter cards become due per day, so a fresh install does not
-/// start with one huge session.
-const int starterCardsPerDay = 10;
+/// start with one huge session. Five new cards plus the reviews they bring
+/// back fill about the default daily goal of 10, so nothing piles up.
+const int starterCardsPerDay = 5;
 
 /// Starter deck seeded on first launch (in-memory repo and SQLite).
 /// Phrases a Brazilian in tech says at work (the daily, code review,

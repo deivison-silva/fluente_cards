@@ -20,7 +20,7 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 
 **Primeiro uso**
 - **Tutorial de 5 telas** na primeira abertura: para quem o app serve (e para quem não serve), como criar cards, a pronúncia com um exemplo que dá para ouvir, a revisão e a rotina, com atalho para ligar os lembretes. Pode ser revisto em Perfil › Sobre.
-- **Deck inicial de 80 frases de TI** com tradução, liberadas em 10 por dia e começando pela daily: daily, code review, entrevista, reunião, tech, trabalho, e-mail e dia a dia.
+- **Deck inicial de 80 frases de TI** com tradução, liberadas em 5 por dia e começando pela daily: daily, code review, entrevista, reunião, tech, trabalho, e-mail e dia a dia.
 
 **Criar e editar cards**
 - **Ditado em português:** você fala ou digita a frase e o app traduz para o inglês **no próprio celular** (Google ML Kit, offline depois de um download único de ~60 MB). O inglês é traduzido de volta para o português, para você conferir se o sentido bateu.
@@ -125,7 +125,7 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
 - **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
 - **1.7.1:** o ditado aceita o que soa igual ("Im", "its", "dont"), e os botões de voz deixaram de cobrir frases longas. Capturas de tela atualizadas.
-- **1.8.0:** foco em quem trabalha com TI (deck inicial com 80 frases, de daily a entrevista), tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor, pedido de backup na Início, política de privacidade e identidade visual nova (ícone, fonte própria, coral de energia e card de revisão em pilha).
+- **1.8.0:** foco em quem trabalha com TI (deck inicial com 80 frases, de daily a entrevista), tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor, pedido de backup na Início, política de privacidade identidade visual nova (ícone, fonte própria, coral de energia e card de revisão em pilha) e ritmo inicial mais leve: meta de 10 cards e 5 frases novas por dia, para o deck inicial durar 16 dias sem acumular.
 
 **Próximos passos (publicação na Play Store, adiada por enquanto):**
 - relatório de erros;

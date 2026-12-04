@@ -29,8 +29,13 @@ void main() {
       cards.map((c) => c.tag).toSet(),
       containsAll(['Daily', 'Code review', 'Entrevista']),
     );
+    // The daily opens the deck: most of the first day, and of the first
+    // two, is daily status.
     final firstBatch = cards.take(starterCardsPerDay);
-    expect(firstBatch.where((c) => c.tag == 'Daily'), hasLength(6));
+    expect(firstBatch.first.tag, 'Daily');
+    expect(firstBatch.where((c) => c.tag == 'Daily'), hasLength(3));
+    final firstTwoDays = cards.take(starterCardsPerDay * 2);
+    expect(firstTwoDays.where((c) => c.tag == 'Daily'), hasLength(6));
   });
 
   test('no phrase is repeated', () {
