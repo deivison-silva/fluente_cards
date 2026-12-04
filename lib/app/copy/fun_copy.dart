@@ -221,7 +221,7 @@ abstract final class FunCopy {
     'Os cards tão te esperando 👀',
     'Cinco minutinhos e tá feito 💪',
     'Bora manter a sequência viva? 🔥',
-    'Seu inglês vai agradecer 🇬🇧',
+    'Seu inglês vai agradecer 🇺🇸',
     'Hora de dar aquele gás 🚀',
   ], seed);
 

@@ -87,6 +87,11 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **`Cubit` + `sealed class`:** estados explícitos (`ReviewLoading`, `ReviewInProgress`, `ReviewEmpty`, `ReviewCompleted`, `ReviewFailure`) com `switch` exaustivo na UI.
 - **SM-2 com relógio injetável:** testes determinísticos. Um teste com relógio que avança de verdade protege a volta do card à fila da sessão.
 
+**Identidade visual**
+- **Ícone:** um balão de fala na frente de um card coral, juntando conversa e flashcard. Os SVGs ficam em `tool/brand/`, e `python3 tool/brand/render_icons.py` gera os mipmaps (adaptativo, monocromático e legado) e o ícone da loja.
+- **Cores:** o verde-azulado (#0F766E) é a marca. O coral marca só energia: sequência, meta diária e confete. Na avaliação, Errei é vermelho, Bom verde-azulado e Fácil azul, para não confundir na pressa. Palavra certa no ditado e no Fala continua verde.
+- **Fonte:** Plus Jakarta Sans (licença OFL) embutida, só nos títulos e na frase do card; o resto usa a fonte do sistema. A licença aparece em Perfil → Sobre → Licenças.
+
 **Tradução**
 - **ML Kit on-device em vez de uma API na nuvem:** é grátis, funciona offline e não tem custo por usuário. O preço é a qualidade, mais fraca em expressões. Por isso existem o português traduzido de volta e a memória de correções, que tem prioridade sobre a máquina.
 - **Regra do R8 para o ML Kit** (`android/app/proguard-rules.pro`): no release, o R8 removia os construtores que o ML Kit chama por reflexão, e a tradução falhava com `MissingPluginException`. No debug, tudo funcionava.
@@ -120,7 +125,7 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
 - **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
 - **1.7.1:** o ditado aceita o que soa igual ("Im", "its", "dont"), e os botões de voz deixaram de cobrir frases longas. Capturas de tela atualizadas.
-- **1.8.0:** foco em quem trabalha com TI (deck inicial com 80 frases, de daily a entrevista), tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor, pedido de backup na Início e política de privacidade.
+- **1.8.0:** foco em quem trabalha com TI (deck inicial com 80 frases, de daily a entrevista), tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor, pedido de backup na Início, política de privacidade e identidade visual nova (ícone, fonte própria, coral de energia e card de revisão em pilha).
 
 **Próximos passos (publicação na Play Store, adiada por enquanto):**
 - relatório de erros;
@@ -139,7 +144,7 @@ flutter run
 
 ## Qualidade, testes e CI
 
-O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **358 testes**, cobrindo:
+O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **366 testes**, cobrindo:
 - **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida, português informal e avisos de gramática (sem nenhum falso alarme no deck inicial).
 - **Dados:** `DeckJsonCodec`, repositórios em memória e Drift, memória de correções, o dicionário de pronúncia embutido e o backup automático (rotação de 7 dias, falhas e perda de acesso à pasta).
 - **Telas:** tutorial, Início (com o pedido de backup), revisão (voz, modos Escuta, Ditado e Fala), biblioteca, editor com tradução e edição assistida, Perfil, pronúncia e confete.

@@ -320,7 +320,23 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
           Expanded(
             child: Stack(
               children: [
+                // The deck under the card: two edges peeking out below it.
+                const Positioned(
+                  left: 22,
+                  right: 22,
+                  bottom: 0,
+                  height: 48,
+                  child: _DeckEdge(depth: 2),
+                ),
+                const Positioned(
+                  left: 11,
+                  right: 11,
+                  bottom: _deckEdge / 2,
+                  height: 48,
+                  child: _DeckEdge(depth: 1),
+                ),
                 Positioned.fill(
+                  bottom: _deckEdge,
                   // Repaints of the progress bar, buttons and cheer pill stay
                   // out of the card's layer, and vice versa.
                   child: RepaintBoundary(
@@ -511,6 +527,46 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
 /// Short slide-and-grow in for each new card. Only a transform animates (no
 /// opacity layer, no rebuild of the card itself), which keeps low-end GPUs
 /// at full frame rate.
+/// The review card's corners: rounder than the other cards, so it reads as
+/// the one you hold.
+const _cardRadius = BorderRadius.all(Radius.circular(24));
+
+/// How far the deck under the card shows below it.
+const _deckEdge = 12.0;
+
+ShapeBorder _cardShape(BuildContext context) => RoundedRectangleBorder(
+  borderRadius: _cardRadius,
+  side: BorderSide(
+    color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.65),
+  ),
+);
+
+/// One card of the deck under the review card. Plain fills, no shadows:
+/// cheap to paint on low-end phones.
+class _DeckEdge extends StatelessWidget {
+  const _DeckEdge({required this.depth});
+
+  /// 1 is right under the card; 2 is the one below it.
+  final int depth;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final base = theme.cardTheme.color ?? scheme.surface;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Color.alphaBlend(
+          scheme.primary.withValues(alpha: depth == 1 ? 0.10 : 0.05),
+          base,
+        ),
+        borderRadius: _cardRadius,
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
+      ),
+    );
+  }
+}
+
 class _CardEntrance extends StatelessWidget {
   const _CardEntrance({super.key, required this.child});
 
@@ -1117,8 +1173,9 @@ class _CardFace extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: _cardShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _cardRadius,
         onTap: onTap,
         // Long phrases, a large system font or landscape must scroll inside
         // the card instead of overflowing it. The min height keeps short
@@ -1256,8 +1313,9 @@ class _ListeningFace extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: _cardShape(context),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: _cardRadius,
         onTap: onTap,
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -1339,6 +1397,7 @@ class _DictationFace extends StatelessWidget {
     final theme = Theme.of(context);
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: _cardShape(context),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
@@ -1491,6 +1550,7 @@ class _SpeakingFaceState extends State<_SpeakingFace> {
     final failure = _failure;
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: _cardShape(context),
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
         child: Column(
@@ -1601,7 +1661,10 @@ class _DictationResultView extends StatelessWidget {
 
     Widget chip(DictationWord word) {
       final (Color fg, Color bg) = switch (word.mark) {
-        DictationMark.correct => (colors.easyForeground, colors.easyBackground),
+        DictationMark.correct => (
+          colors.correctForeground,
+          colors.correctBackground,
+        ),
         DictationMark.almost => (
           const Color(0xFF8A5A00),
           const Color(0xFFFFF1C2),

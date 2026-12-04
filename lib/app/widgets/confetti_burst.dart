@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// A single, short confetti shower drawn over [child]. No package, no
@@ -74,13 +75,14 @@ class _ConfettiBurstState extends State<ConfettiBurst>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final colors = [
       scheme.primary,
-      scheme.tertiary,
-      scheme.secondary,
+      theme.extension<EnergyColors>()?.accent ?? const Color(0xFFE0533A),
+      scheme.primaryContainer,
       const Color(0xFFFFC107),
-      const Color(0xFFEF5350),
+      const Color(0xFF3B82F6),
     ];
     return Stack(
       children: [

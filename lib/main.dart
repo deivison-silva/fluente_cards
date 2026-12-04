@@ -2,6 +2,7 @@ import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/app/links/app_links.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
+import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/features/backup/data/android_backup_storage.dart';
 import 'package:fluent_cards/features/phrase_assist/data/drift_phrase_memory.dart';
 import 'package:fluent_cards/features/phrase_assist/data/mlkit_phrase_translator.dart';
@@ -17,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   AssetPronunciationLexicon.registerLicense();
+  AppTheme.registerFontLicense();
   // Loaded in the background from launch, so the first card already has it.
   final pronunciation = PronunciationService(AssetPronunciationLexicon.load)
     ..warmUp();

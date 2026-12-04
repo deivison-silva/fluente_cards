@@ -1,5 +1,6 @@
 import 'package:fluent_cards/features/cards/data/default_cards.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
@@ -474,6 +475,7 @@ class _ReviewStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ratings = theme.extension<ReviewRatingColors>()!;
 
     Widget grade(String label, String when, Color color) => Expanded(
       child: Column(
@@ -518,11 +520,11 @@ class _ReviewStep extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              grade('Errei', 'volta em 10 min', theme.colorScheme.error),
+              grade('Errei', 'volta em 10 min', ratings.againForeground),
               const SizedBox(width: 8),
-              grade('Bom', 'volta amanhã', theme.colorScheme.primary),
+              grade('Bom', 'volta amanhã', ratings.goodForeground),
               const SizedBox(width: 8),
-              grade('Fácil', 'volta em 4 dias', theme.colorScheme.tertiary),
+              grade('Fácil', 'volta em 4 dias', ratings.easyForeground),
             ],
           ),
         ),

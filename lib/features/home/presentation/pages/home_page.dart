@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/copy/fun_copy.dart';
+import 'package:fluent_cards/app/theme/app_theme.dart';
 import 'package:fluent_cards/app/widgets/live_clock.dart';
 import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
@@ -157,6 +158,7 @@ class _HomeLoadedView extends StatelessWidget {
                   label: 'Sequência',
                   value: '${state.currentStreakDays}d',
                   icon: Icons.local_fire_department_outlined,
+                  energetic: true,
                 ),
               ),
               const SizedBox(width: 8),
@@ -225,6 +227,7 @@ class _DailyGoalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final energy = theme.extension<EnergyColors>()!;
     final reached = reviewed >= goal;
     final progress = (reviewed / goal).clamp(0.0, 1.0);
 
@@ -238,7 +241,7 @@ class _DailyGoalCard extends StatelessWidget {
               children: [
                 Icon(
                   reached ? Icons.flag_rounded : Icons.flag_outlined,
-                  color: theme.colorScheme.primary,
+                  color: energy.accent,
                   size: 20,
                 ),
                 const SizedBox(width: 8),
@@ -259,8 +262,12 @@ class _DailyGoalCard extends StatelessWidget {
                 tween: Tween<double>(end: progress),
                 duration: const Duration(milliseconds: 400),
                 curve: Curves.easeOutCubic,
-                builder: (context, value, _) =>
-                    LinearProgressIndicator(value: value, minHeight: 8),
+                builder: (context, value, _) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 8,
+                  color: energy.accent,
+                  backgroundColor: energy.container,
+                ),
               ),
             ),
           ],
@@ -475,22 +482,29 @@ class _StatCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
+    this.energetic = false,
   });
 
   final String label;
   final String value;
   final IconData icon;
 
+  /// Drawn in the energy accent: the streak, not a plain count.
+  final bool energetic;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final iconColor = energetic
+        ? theme.extension<EnergyColors>()!.accent
+        : theme.colorScheme.primary;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: theme.colorScheme.primary, size: 22),
+            Icon(icon, color: iconColor, size: 22),
             const SizedBox(height: 8),
             Text(
               value,
