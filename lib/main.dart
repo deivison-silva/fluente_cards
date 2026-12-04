@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/app.dart';
+import 'package:fluent_cards/app/links/app_links.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/features/backup/data/android_backup_storage.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
       profileStore: profileStore,
       initialProfile: profile,
       showOnboarding: !profile.onboardingSeen,
+      links: const DeviceAppLinks(),
       notifier: LocalReviewNotifier(),
       speaker: DeviceCardSpeaker(),
       speechInput: DeviceSpeechInput(),

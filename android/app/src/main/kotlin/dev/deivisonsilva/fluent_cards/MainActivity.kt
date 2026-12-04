@@ -19,9 +19,26 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "dev.deivisonsilva.fluent_cards/system",
         ).setMethodCallHandler { call, result ->
+            // Answered here, not by opening a screen.
+            if (call.method == "appVersion") {
+                result.success(
+                    packageManager.getPackageInfo(packageName, 0).versionName,
+                )
+                return@setMethodCallHandler
+            }
             // Each entry is tried in order; the first one the phone can
             // open wins.
             val intents: List<Intent> = when (call.method) {
+                // The privacy policy, in the browser.
+                "openUrl" -> listOf(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)),
+                )
+                // Contact: the user's e-mail app, with the address filled in.
+                "sendEmail" -> listOf(
+                    Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+                        .putExtra(Intent.EXTRA_EMAIL, arrayOf(call.argument<String>("to")!!))
+                        .putExtra(Intent.EXTRA_SUBJECT, call.argument<String>("subject")),
+                )
                 "openNotificationSettings" -> listOf(
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),

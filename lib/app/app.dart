@@ -1,4 +1,5 @@
 import 'package:fluent_cards/app/app_shell.dart';
+import 'package:fluent_cards/app/links/app_links.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
@@ -43,6 +44,7 @@ class FluentCardsApp extends StatefulWidget {
     this.backupStorage = const NoopBackupStorage(),
     this.backupSettings,
     this.showOnboarding = false,
+    this.links = const NoopAppLinks(),
   });
 
   final FlashcardRepository? repository;
@@ -79,6 +81,9 @@ class FluentCardsApp extends StatefulWidget {
 
   /// Opens on the first-use tutorial (a fresh install) instead of Início.
   final bool showOnboarding;
+
+  /// Browser, e-mail and app version; inert when omitted (tests).
+  final AppLinks links;
 
   @override
   State<FluentCardsApp> createState() => _FluentCardsAppState();
@@ -164,6 +169,7 @@ class _FluentCardsAppState extends State<FluentCardsApp> {
         RepositoryProvider<SpeechInput>.value(value: widget.speechInput),
         RepositoryProvider<PhraseAssistant>.value(value: _phraseAssistant),
         RepositoryProvider<PronunciationService>.value(value: _pronunciation),
+        RepositoryProvider<AppLinks>.value(value: widget.links),
       ],
       child: MultiBlocProvider(
         providers: [

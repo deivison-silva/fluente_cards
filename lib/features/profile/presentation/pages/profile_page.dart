@@ -1,3 +1,4 @@
+import 'package:fluent_cards/app/links/app_links.dart';
 import 'package:fluent_cards/features/onboarding/presentation/onboarding_page.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
@@ -12,6 +13,7 @@ import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -144,6 +146,8 @@ class ProfilePage extends StatelessWidget {
                         ),
                       ),
                     ),
+                    const _PrivacyTile(),
+                    const _ContactTile(),
                     ListTile(
                       leading: const Icon(Icons.info_outline_rounded),
                       title: const Text('Licenças'),
@@ -163,6 +167,87 @@ class ProfilePage extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+/// The privacy policy, in the browser; its address when there is none.
+class _PrivacyTile extends StatelessWidget {
+  const _PrivacyTile();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: const Icon(Icons.privacy_tip_outlined),
+      title: const Text('Política de privacidade'),
+      subtitle: const Text(
+        'Seus cards ficam só no celular: sem conta, anúncios nem '
+        'rastreamento.',
+      ),
+      onTap: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final opened = await context.read<AppLinks>().openUrl(
+          AppInfo.privacyPolicyUrl,
+        );
+        if (!opened) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('Abra no navegador: ${AppInfo.privacyPolicyUrl}'),
+            ),
+          );
+        }
+      },
+    );
+  }
+}
+
+/// Contact by e-mail, with the installed version (useful in a bug report).
+class _ContactTile extends StatefulWidget {
+  const _ContactTile();
+
+  @override
+  State<_ContactTile> createState() => _ContactTileState();
+}
+
+class _ContactTileState extends State<_ContactTile> {
+  late final AppLinks _links = context.read<AppLinks>();
+  String? _version;
+
+  @override
+  void initState() {
+    super.initState();
+    _links.appVersion().then((version) {
+      if (mounted) setState(() => _version = version);
+    });
+  }
+
+  Future<void> _write() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final version = _version;
+    final opened = await _links.sendEmail(
+      AppInfo.contactEmail,
+      subject: version == null ? 'Fluent Cards' : 'Fluent Cards $version',
+    );
+    if (opened) return;
+    // No e-mail app: the address goes to the clipboard instead.
+    await Clipboard.setData(const ClipboardData(text: AppInfo.contactEmail));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('E-mail copiado: ${AppInfo.contactEmail}')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final version = _version;
+    return ListTile(
+      leading: const Icon(Icons.mail_outline_rounded),
+      title: const Text('Fale comigo'),
+      subtitle: Text(
+        version == null
+            ? 'Dúvidas, ideias ou um erro? Mande um e-mail.'
+            : 'Dúvidas, ideias ou um erro? Mande um e-mail. Versão $version.',
+      ),
+      onTap: _write,
     );
   }
 }
