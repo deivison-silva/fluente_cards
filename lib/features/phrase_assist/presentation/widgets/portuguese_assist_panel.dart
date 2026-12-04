@@ -407,7 +407,7 @@ class _SuggestionDetails extends StatelessWidget {
                   fromMemory
                       ? 'Sua versão salva'
                       : confirmed
-                      ? 'Sentido confirmado'
+                      ? 'O sentido bate'
                       : 'Confira se o sentido bate',
                   style: theme.textTheme.labelLarge?.copyWith(
                     color: accent,
@@ -431,15 +431,20 @@ class _SuggestionDetails extends StatelessWidget {
                     '“${suggestion.backToPortuguese}”',
                     style: theme.textTheme.bodySmall,
                   ),
-                  if (!confirmed)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        'Se ficou literal demais, corrija a frente abaixo: o '
-                        'app guarda a sua versão para as próximas vezes.',
-                        style: muted,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      confirmed
+                          // The round trip cannot see word order or tense.
+                          ? 'A volta confere o sentido, não a gramática. Se '
+                                'algo soar estranho, corrija a frente: o app '
+                                'guarda a sua versão.'
+                          : 'Se ficou literal demais, corrija a frente '
+                                'abaixo: o app guarda a sua versão para as '
+                                'próximas vezes.',
+                      style: muted,
                     ),
+                  ),
                 ],
                 for (final related in suggestion.related)
                   Padding(

@@ -1,5 +1,6 @@
 import 'package:fluent_cards/features/cards/domain/entities/flashcard.dart';
 import 'package:fluent_cards/features/phrase_assist/domain/phrase_assistant.dart';
+import 'package:fluent_cards/features/phrase_assist/presentation/widgets/english_hints_view.dart';
 import 'package:fluent_cards/features/phrase_assist/presentation/widgets/portuguese_assist_panel.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:flutter/material.dart';
@@ -150,16 +151,29 @@ class _CardEditorPageState extends State<CardEditorPage> {
                     return null;
                   },
                 ),
-                // How the front sounds, updated as it is typed.
+                // Grammar slips and how the front sounds, updated as it is
+                // typed.
                 ValueListenableBuilder(
                   valueListenable: _frontController,
                   builder: (context, value, _) => value.text.trim().isEmpty
                       ? const SizedBox.shrink()
                       : Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 12),
-                          child: PronunciationView(
-                            value.text,
-                            textAlign: TextAlign.start,
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              EnglishHintsView(value.text),
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: 8,
+                                  left: 12,
+                                ),
+                                child: PronunciationView(
+                                  value.text,
+                                  textAlign: TextAlign.start,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                 ),

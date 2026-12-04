@@ -139,13 +139,47 @@ void main() {
 
     expect(fieldText(tester, 'Frente (inglês)'), translation.english);
     expect(fieldText(tester, 'Verso (tradução)'), phrase);
-    expect(find.text('Sentido confirmado'), findsOneWidget);
+    expect(find.text('O sentido bate'), findsOneWidget);
+    expect(find.textContaining('não a gramática'), findsOneWidget);
     expect(speaker.spoken, [translation.english]);
 
     await tester.ensureVisible(find.text('Criar card'));
     await tester.tap(find.text('Criar card'));
     await tester.pumpAndSettle();
     expect(find.text(translation.english), findsOneWidget);
+  });
+
+  testWidgets('a grammar slip the round trip misses is pointed out', (
+    tester,
+  ) async {
+    const explain = 'Você poderia me explicar como esse endpoint funciona?';
+    await openNewCard(
+      tester,
+      translator: _FakeTranslator(TranslatorStatus.ready, {
+        explain: const PhraseTranslation(
+          english: 'Could you explain how does this endpoint work?',
+          backToPortuguese: explain,
+        ),
+      }),
+    );
+    await typePortuguese(tester, explain);
+    await tester.tap(find.text('Traduzir para inglês'));
+    await tester.pumpAndSettle();
+
+    // The meaning came back intact, and still the English is off.
+    expect(find.text('O sentido bate'), findsOneWidget);
+    expect(find.text('Confira a gramática'), findsOneWidget);
+    expect(
+      find.textContaining('“how does this endpoint work”'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Frente (inglês)'),
+      'Could you explain how this endpoint works?',
+    );
+    await tester.pump();
+    expect(find.text('Confira a gramática'), findsNothing);
   });
 
   testWidgets('a changed meaning asks the user to check', (tester) async {
