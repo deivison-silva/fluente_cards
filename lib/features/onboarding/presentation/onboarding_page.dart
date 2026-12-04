@@ -1,3 +1,4 @@
+import 'package:fluent_cards/features/cards/data/default_cards.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
 import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
@@ -265,20 +266,20 @@ class _WelcomeStep extends StatelessWidget {
     final theme = Theme.of(context);
     return _Step(
       icon: Icons.waving_hand_rounded,
-      title: 'Frases em inglês para usar de verdade',
+      title: 'O inglês da daily, do code review e das reuniões',
       lead:
-          'O Fluent Cards ajuda quem fala português a guardar frases prontas '
-          '(do trabalho, de reuniões e do dia a dia) e a lembrar delas na '
-          'hora de falar.',
+          'O Fluent Cards ajuda quem trabalha com tecnologia a guardar as '
+          'frases que usa no trabalho e a treinar dizendo cada uma em inglês.',
       children: [
         const _Label('Combina com você se…'),
         const _Point(
           Icons.check_circle_rounded,
-          'você já entende um pouco de inglês, mas trava na hora de falar;',
+          'você lê documentação em inglês, mas trava para falar na daily, no '
+          'code review ou numa entrevista;',
         ),
         const _Point(
           Icons.check_circle_rounded,
-          'quer aprender as frases que você mesmo precisa usar;',
+          'quer treinar as frases que você mesmo precisa usar;',
         ),
         const _Point(
           Icons.check_circle_rounded,
@@ -299,8 +300,7 @@ class _WelcomeStep extends StatelessWidget {
         const SizedBox(height: 8),
         const _Point(
           Icons.lock_outline_rounded,
-          'Funciona offline, sem conta e sem custo. Seus cards ficam só no '
-          'seu celular.',
+          'Sem conta e sem anúncios. Seus cards ficam só no seu celular.',
         ),
       ],
     );
@@ -337,7 +337,7 @@ class _CreateStep extends StatelessWidget {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      '“Pode me mandar isso por e-mail?”',
+                      '“Posso compartilhar minha tela?”',
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
@@ -348,14 +348,14 @@ class _CreateStep extends StatelessWidget {
                 child: Icon(Icons.arrow_downward_rounded, size: 18),
               ),
               Text(
-                'Can you send me this by email?',
+                'Can I share my screen?',
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'De volta pro português: “Pode me mandar isso por e-mail?”',
+                'De volta pro português: “Posso compartilhar minha tela?”',
                 style: muted,
               ),
             ],
@@ -574,8 +574,9 @@ class _RoutineStep extends StatelessWidget {
       icon: Icons.event_repeat_rounded,
       title: 'Um pouco por dia, todo dia',
       lead:
-          'Você já começa com frases de exemplo: 10 novas por dia até acabar. '
-          'Revise as de hoje e crie as suas na Biblioteca.',
+          'Você já começa com $starterDeckSize frases do dia a dia em '
+          'tecnologia, da daily à entrevista: $starterCardsPerDay novas por '
+          'dia. Revise as de hoje e crie as suas na Biblioteca.',
       children: [
         _Point(
           Icons.flag_rounded,

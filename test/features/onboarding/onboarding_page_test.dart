@@ -43,7 +43,10 @@ void main() {
   ) async {
     final store = await launch(tester);
 
-    expect(find.text('Frases em inglês para usar de verdade'), findsOneWidget);
+    expect(
+      find.text('O inglês da daily, do code review e das reuniões'),
+      findsOneWidget,
+    );
     expect(find.text('Combina com você se…'), findsOneWidget);
 
     for (final title in [

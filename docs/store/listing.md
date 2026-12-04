@@ -6,35 +6,37 @@ Material para colar no Play Console. Idioma padrão da página: **português (Br
 
 **Nome do app** (até 30 caracteres)
 
-> Fluent Cards: inglês falado
+> Fluent Cards: inglês pra TI
 
 **Descrição curta** (até 80 caracteres)
 
-> Crie cards falando português, ouça a pronúncia e treine dizendo em inglês.
+> Treine falando o inglês da daily, do code review e das reuniões.
 
 **Descrição completa** (até 4.000 caracteres)
 
-> Trava na hora de falar inglês, mesmo entendendo bem? O Fluent Cards ajuda você a guardar as frases que você realmente usa (no trabalho, em reuniões, em e-mails e no dia a dia) e a lembrar delas na hora de falar.
+> Você lê documentação em inglês, mas trava na daily?
+>
+> O Fluent Cards é um app de flashcards para quem trabalha com tecnologia e quer treinar as frases que usa no trabalho: o status da daily, os comentários de code review, as reuniões e as entrevistas.
+>
+> COMECE COM FRASES DE TI
+> O app já vem com 80 frases com tradução, de "I don't have any blockers right now" a "Could you split this pull request into smaller ones?". São 10 novas por dia, começando pela daily.
 >
 > CRIE CARDS FALANDO PORTUGUÊS
-> Diga a frase que você quer aprender e o app traduz para o inglês no próprio celular. O inglês é traduzido de volta para você conferir o sentido, e o editor avisa erros comuns de quem parte do português, como a ordem da pergunta indireta. Corrigiu uma tradução? O app guarda a sua versão para as próximas vezes.
+> Diga a frase que você precisa e o app traduz para o inglês no próprio celular. O inglês é traduzido de volta para você conferir o sentido, e o editor avisa alguns erros comuns de quem parte do português, como a ordem da pergunta indireta. Corrigiu uma tradução? O app guarda a sua versão para as próximas vezes.
 >
-> OUÇA COMO SE FALA DE VERDADE
-> Toda frase vem com a pronúncia americana em IPA e uma leitura aproximada para brasileiros, com a sílaba forte destacada. A seção "Na fala rápida" mostra como a frase soa no dia a dia: "could you" vira "couldja", "want to" vira "wanna".
+> TREINE DIZENDO A FRASE
+> No modo Fala, o card mostra o português e você diz a frase em inglês (ou digita). O app confere palavra por palavra e toca a frase certa em seguida. Também há os modos Ditado (ouça e escreva), Escuta (a frase toca com o texto escondido) e Leitura.
 >
-> QUATRO JEITOS DE REVISAR
-> • Fala: veja a frase em português e diga em inglês. O app confere palavra por palavra.
-> • Ditado: ouça e escreva o que entendeu.
-> • Escuta: a frase toca com o texto escondido.
-> • Leitura: a frase aparece no card.
+> VEJA COMO SE PRONUNCIA
+> Cada frase mostra a pronúncia americana em IPA e uma leitura aproximada para brasileiros, com a sílaba forte destacada. A seção "Na fala rápida" mostra reduções comuns, como "could you" → "couldja".
 >
-> REVISÃO NA HORA CERTA
-> A repetição espaçada traz cada frase de volta pouco antes de você esquecer: o que você erra volta em minutos, o que você sabe volta em dias. Defina uma meta diária e receba um lembrete quando houver cards para revisar.
+> REVISÃO ESPAÇADA
+> Cada card volta para revisão conforme a sua resposta: o que você erra volta em minutos, o que você acerta volta em dias. Defina uma meta diária e, se quiser, receba um lembrete quando houver cards para revisar.
 >
-> SEU, E SÓ SEU
-> Sem conta, sem anúncios e sem assinatura. Seus cards ficam no seu celular, com backup automático diário numa pasta que você escolhe. A tradução funciona offline depois de um download único.
+> SEM CONTA E SEM ANÚNCIOS
+> Seus cards ficam no seu celular, com backup automático diário numa pasta que você escolhe. Depois de um download único, a tradução e a revisão funcionam sem internet. O reconhecimento de voz usa o serviço do seu Android e pode precisar de conexão.
 >
-> Para quem é: quem já entende um pouco de inglês e quer falar com mais naturalidade, com 5 a 10 minutos por dia. Não é um curso de gramática para começar do zero.
+> Para quem é: quem já entende inglês técnico e quer falar com mais naturalidade no trabalho, com alguns minutos por dia. Não é um curso de gramática para começar do zero.
 
 **Categoria:** Educação
 **E-mail de contato:** deivison.ds1999@gmail.com
@@ -47,7 +49,7 @@ Material para colar no Play Console. Idioma padrão da página: **português (Br
 
 ## Notas da versão 1.8.0
 
-> Primeira versão na Play Store: crie cards falando português, revise em quatro modos (Fala, Ditado, Escuta e Leitura), veja a pronúncia de cada frase e mantenha seus cards seguros com o backup diário.
+> Primeira versão na Play Store: 80 frases de TI para começar (daily, code review, reuniões e entrevistas), cards criados falando português, quatro modos de revisão (Fala, Ditado, Escuta e Leitura), pronúncia de cada frase e backup diário.
 
 ## Classificação de conteúdo (questionário)
 

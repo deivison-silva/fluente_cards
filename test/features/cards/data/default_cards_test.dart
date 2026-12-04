@@ -22,4 +22,19 @@ void main() {
       DateTime(2026, 12, 3, 10, 30),
     );
   });
+
+  test('about 80 phrases for people in tech, the daily first', () {
+    expect(cards, hasLength(80));
+    expect(
+      cards.map((c) => c.tag).toSet(),
+      containsAll(['Daily', 'Code review', 'Entrevista']),
+    );
+    final firstBatch = cards.take(starterCardsPerDay);
+    expect(firstBatch.where((c) => c.tag == 'Daily'), hasLength(6));
+  });
+
+  test('no phrase is repeated', () {
+    final fronts = cards.map((c) => c.front.toLowerCase().trim());
+    expect(fronts.toSet(), hasLength(cards.length));
+  });
 }

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml/badge.svg)](https://github.com/deivison-silva/fluente_cards/actions/workflows/ci.yml)
 
-Aplicativo Flutter **offline-first** de **revisão espaçada** para praticar frases em inglês todos os dias, pensado para quem fala português. Você cria o card falando em português e o app traduz no próprio celular. A frase vem com a pronúncia (IPA, leitura aproximada e fala rápida), e a revisão pode ser por leitura, só de ouvido ou por ditado.
+Aplicativo Flutter **offline-first** de **revisão espaçada** para brasileiros que trabalham com TI e travam ao falar inglês: na daily, no code review, em reuniões e em entrevistas. O app já vem com 80 frases desse dia a dia, e você cria as suas falando em português, com tradução no próprio celular. Cada frase vem com a pronúncia (IPA, leitura aproximada e fala rápida), e a revisão pode ser por leitura, de ouvido, por ditado ou dizendo a frase em inglês (modo Fala).
 
 Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o app usa arquitetura `feature-first`, `Cubit` (`flutter_bloc`), SQLite com **Drift**, o algoritmo SM-2 em Dart puro e cerca de 350 testes automatizados rodando no CI.
 
@@ -20,6 +20,7 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 
 **Primeiro uso**
 - **Tutorial de 5 telas** na primeira abertura: para quem o app serve (e para quem não serve), como criar cards, a pronúncia com um exemplo que dá para ouvir, a revisão e a rotina, com atalho para ligar os lembretes. Pode ser revisto em Perfil › Sobre.
+- **Deck inicial de 80 frases de TI** com tradução, liberadas em 10 por dia e começando pela daily: daily, code review, entrevista, reunião, tech, trabalho, e-mail e dia a dia.
 
 **Criar e editar cards**
 - **Ditado em português:** você fala ou digita a frase e o app traduz para o inglês **no próprio celular** (Google ML Kit, offline depois de um download único de ~60 MB). O inglês é traduzido de volta para o português, para você conferir se o sentido bateu.
@@ -119,7 +120,7 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
 - **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
 - **1.7.1:** o ditado aceita o que soa igual ("Im", "its", "dont"), e os botões de voz deixaram de cobrir frases longas. Capturas de tela atualizadas.
-- **1.8.0:** tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor e pedido de backup na Início.
+- **1.8.0:** foco em quem trabalha com TI (deck inicial com 80 frases, de daily a entrevista), tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor, pedido de backup na Início e política de privacidade.
 
 **Próximos passos (publicação na Play Store, adiada por enquanto):**
 - relatório de erros;
@@ -138,7 +139,7 @@ flutter run
 
 ## Qualidade, testes e CI
 
-O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **352 testes**, cobrindo:
+O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **358 testes**, cobrindo:
 - **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida, português informal e avisos de gramática (sem nenhum falso alarme no deck inicial).
 - **Dados:** `DeckJsonCodec`, repositórios em memória e Drift, memória de correções, o dicionário de pronúncia embutido e o backup automático (rotação de 7 dias, falhas e perda de acesso à pasta).
 - **Telas:** tutorial, Início (com o pedido de backup), revisão (voz, modos Escuta, Ditado e Fala), biblioteca, editor com tradução e edição assistida, Perfil, pronúncia e confete.
