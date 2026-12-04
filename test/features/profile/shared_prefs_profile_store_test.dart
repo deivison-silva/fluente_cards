@@ -18,7 +18,7 @@ void main() {
     final store = SharedPrefsProfileStore(
       await SharedPreferences.getInstance(),
     );
-    const settings = ProfileSettings(
+    final settings = ProfileSettings(
       displayName: 'Ana Souza',
       themeMode: ThemeMode.dark,
       accentIndex: 3,
@@ -30,6 +30,7 @@ void main() {
       quietStartMinutes: 23 * 60,
       quietEndMinutes: 6 * 60,
       onboardingSeen: true,
+      backupNudgeSnoozedUntil: DateTime(2026, 12, 11, 9),
     );
     await store.save(settings);
     expect(await store.load(), settings);

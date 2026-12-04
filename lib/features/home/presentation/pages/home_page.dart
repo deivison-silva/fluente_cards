@@ -1,5 +1,6 @@
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/widgets/live_clock.dart';
+import 'package:fluent_cards/features/backup/presentation/cubit/auto_backup_cubit.dart';
 import 'package:fluent_cards/features/cards/presentation/cubit/cards_library_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_cubit.dart';
 import 'package:fluent_cards/features/home/presentation/cubit/home_state.dart';
@@ -112,6 +113,7 @@ class _HomeLoadedView extends StatelessWidget {
     // Keeps "Próxima rodada em X" and the greeting current, and reloads the
     // summary as soon as the next card becomes due.
     return LiveClock(
+      clock: context.read<HomeCubit>().clock,
       dueAt: state.nextScheduledReviewAt,
       onDue: () => context.read<HomeCubit>().loadSummary(),
       builder: (context, now) => ListView(
@@ -138,6 +140,15 @@ class _HomeLoadedView extends StatelessWidget {
             onStartReview: onStartReview,
             onOpenLibrary: onOpenLibrary,
           ),
+          if (_BackupNudge.shows(
+            backup: context.watch<AutoBackupCubit>().state,
+            profile: profile,
+            home: state,
+            now: now,
+          )) ...[
+            const SizedBox(height: 12),
+            _BackupNudge(now: now),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -522,6 +533,110 @@ class _HomeErrorView extends StatelessWidget {
             child: const Text('Tentar novamente'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Asks to turn on the daily backup once there is something to lose: the
+/// cards and their history live only on the phone.
+class _BackupNudge extends StatelessWidget {
+  const _BackupNudge({required this.now});
+
+  final DateTime now;
+
+  static const snooze = Duration(days: 7);
+
+  /// Off, the user has already reviewed (so there is history to keep), and
+  /// not put off with "Agora não".
+  static bool shows({
+    required AutoBackupState backup,
+    required ProfileSettings profile,
+    required HomeLoaded home,
+    required DateTime now,
+  }) {
+    if (!backup.loaded || backup.isOn) return false;
+    if (home.currentStreakDays == 0 && home.reviewedTodayCount == 0) {
+      return false;
+    }
+    final until = profile.backupNudgeSnoozedUntil;
+    return until == null || !now.isBefore(until);
+  }
+
+  Future<void> _turnOn(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final turnedOn = await context.read<AutoBackupCubit>().chooseFolder();
+    if (!turnedOn) return;
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Backup automático ligado. Um arquivo por dia.'),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Card(
+      elevation: 0,
+      color: scheme.secondaryContainer.withValues(alpha: 0.7),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.cloud_upload_outlined, color: scheme.secondary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Proteja seus cards',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Eles ficam só neste celular. Escolha uma pasta e o '
+                        'app guarda uma cópia por dia, que continua lá mesmo '
+                        'se você desinstalar o app.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 4,
+                children: [
+                  TextButton(
+                    onPressed: () => context
+                        .read<ProfileCubit>()
+                        .snoozeBackupNudge(now.add(snooze)),
+                    child: const Text('Agora não'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: () => _turnOn(context),
+                    child: const Text('Ativar backup'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

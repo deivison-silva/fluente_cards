@@ -13,6 +13,9 @@ class HomeCubit extends Cubit<HomeState> {
   final FlashcardRepository _repository;
   final DateTime Function() _clock;
 
+  /// The time the summary is computed against, for the page's live labels.
+  DateTime Function() get clock => _clock;
+
   Future<void> loadSummary() async {
     if (state is! HomeLoaded) {
       emit(const HomeLoading());

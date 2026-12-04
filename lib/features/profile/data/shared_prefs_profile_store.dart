@@ -22,6 +22,7 @@ class SharedPrefsProfileStore implements ProfileStore {
   static const _pace = 'profile.voicePace';
   static const _reviewMode = 'profile.reviewMode';
   static const _onboarding = 'profile.onboardingSeen';
+  static const _backupNudge = 'profile.backupNudgeSnoozedUntil';
 
   /// Before the review modes, listening was an on/off setting.
   static const _oldListening = 'profile.listeningMode';
@@ -64,6 +65,10 @@ class SharedPrefsProfileStore implements ProfileStore {
               ? ReviewMode.listening
               : defaults.reviewMode),
       onboardingSeen: _prefs.getBool(_onboarding) ?? defaults.onboardingSeen,
+      backupNudgeSnoozedUntil: switch (_prefs.getInt(_backupNudge)) {
+        final int millis => DateTime.fromMillisecondsSinceEpoch(millis),
+        null => null,
+      },
     );
   }
 
@@ -84,6 +89,8 @@ class SharedPrefsProfileStore implements ProfileStore {
       _prefs.setString(_pace, settings.voicePace.name),
       _prefs.setString(_reviewMode, settings.reviewMode.name),
       _prefs.setBool(_onboarding, settings.onboardingSeen),
+      if (settings.backupNudgeSnoozedUntil case final until?)
+        _prefs.setInt(_backupNudge, until.millisecondsSinceEpoch),
     ]);
   }
 

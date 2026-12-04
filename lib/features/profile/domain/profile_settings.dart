@@ -78,6 +78,7 @@ class ProfileSettings extends Equatable {
     this.voicePace = VoicePace.calm,
     this.reviewMode = ReviewMode.reading,
     this.onboardingSeen = false,
+    this.backupNudgeSnoozedUntil,
   });
 
   static const int defaultDailyGoal = 20;
@@ -106,6 +107,9 @@ class ProfileSettings extends Equatable {
 
   /// The first-use tutorial was shown (and finished or skipped).
   final bool onboardingSeen;
+
+  /// "Agora não" on Início's backup reminder: hidden until then.
+  final DateTime? backupNudgeSnoozedUntil;
 
   Color get accentColor => accentPalette[accentIndex % accentPalette.length];
 
@@ -137,6 +141,7 @@ class ProfileSettings extends Equatable {
     VoicePace? voicePace,
     ReviewMode? reviewMode,
     bool? onboardingSeen,
+    DateTime? backupNudgeSnoozedUntil,
   }) {
     return ProfileSettings(
       displayName: displayName ?? this.displayName,
@@ -153,6 +158,8 @@ class ProfileSettings extends Equatable {
       voicePace: voicePace ?? this.voicePace,
       reviewMode: reviewMode ?? this.reviewMode,
       onboardingSeen: onboardingSeen ?? this.onboardingSeen,
+      backupNudgeSnoozedUntil:
+          backupNudgeSnoozedUntil ?? this.backupNudgeSnoozedUntil,
     );
   }
 
@@ -172,5 +179,6 @@ class ProfileSettings extends Equatable {
     voicePace,
     reviewMode,
     onboardingSeen,
+    backupNudgeSnoozedUntil,
   ];
 }

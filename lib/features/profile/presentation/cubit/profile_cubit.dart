@@ -57,6 +57,10 @@ class ProfileCubit extends Cubit<ProfileSettings> {
   Future<void> setReviewMode(ReviewMode mode) =>
       _apply(state.copyWith(reviewMode: mode));
 
+  /// Hides Início's backup reminder until [until].
+  Future<void> snoozeBackupNudge(DateTime until) =>
+      _apply(state.copyWith(backupNudgeSnoozedUntil: until));
+
   Future<void> markOnboardingSeen() =>
       _apply(state.copyWith(onboardingSeen: true));
 
