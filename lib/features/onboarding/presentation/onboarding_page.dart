@@ -4,6 +4,7 @@ import 'package:fluent_cards/features/profile/domain/profile_settings.dart';
 import 'package:fluent_cards/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 /// First-use tour: who the app is for and how each part works, so a new
@@ -59,74 +60,81 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                child: AnimatedOpacity(
-                  opacity: _isLast ? 0 : 1,
-                  duration: const Duration(milliseconds: 150),
-                  child: TextButton(
-                    onPressed: _isLast ? null : _finish,
-                    child: const Text('Pular'),
+    // No AppBar here to set the status bar, so Android would draw its dark
+    // scrim over the page: keep it clear, with icons that read on it.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                  child: AnimatedOpacity(
+                    opacity: _isLast ? 0 : 1,
+                    duration: const Duration(milliseconds: 150),
+                    child: TextButton(
+                      onPressed: _isLast ? null : _finish,
+                      child: const Text('Pular'),
+                    ),
                   ),
                 ),
               ),
-            ),
-            Expanded(
-              child: PageView(
-                controller: _controller,
-                onPageChanged: (page) {
-                  context.read<CardSpeaker>().stop();
-                  setState(() => _page = page);
-                },
-                children: const [
-                  _WelcomeStep(),
-                  _CreateStep(),
-                  _PronunciationStep(),
-                  _ReviewStep(),
-                  _RoutineStep(),
-                ],
+              Expanded(
+                child: PageView(
+                  controller: _controller,
+                  onPageChanged: (page) {
+                    context.read<CardSpeaker>().stop();
+                    setState(() => _page = page);
+                  },
+                  children: const [
+                    _WelcomeStep(),
+                    _CreateStep(),
+                    _PronunciationStep(),
+                    _ReviewStep(),
+                    _RoutineStep(),
+                  ],
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
-              child: Row(
-                children: [
-                  Semantics(
-                    label: 'Passo ${_page + 1} de $_pageCount',
-                    child: Row(
-                      children: [
-                        for (var i = 0; i < _pageCount; i++)
-                          AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.only(right: 6),
-                            width: i == _page ? 22 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: i == _page
-                                  ? theme.colorScheme.primary
-                                  : theme.colorScheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(4),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
+                child: Row(
+                  children: [
+                    Semantics(
+                      label: 'Passo ${_page + 1} de $_pageCount',
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < _pageCount; i++)
+                            AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              margin: const EdgeInsets.only(right: 6),
+                              width: i == _page ? 22 : 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: i == _page
+                                    ? theme.colorScheme.primary
+                                    : theme.colorScheme.outlineVariant,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: _next,
-                    child: Text(_isLast ? 'Começar' : 'Próximo'),
-                  ),
-                ],
+                    const Spacer(),
+                    FilledButton(
+                      onPressed: _next,
+                      child: Text(_isLast ? 'Começar' : 'Próximo'),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
