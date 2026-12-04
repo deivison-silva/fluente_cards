@@ -12,8 +12,10 @@ import 'package:fluent_cards/features/pronunciation/domain/pronunciation.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+
 import 'dart:developer' show Timeline;
 import 'dart:ui' show FramePhase;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 
@@ -51,7 +53,9 @@ void main() {
     // What main() does a second after launch.
     if (const bool.fromEnvironment('WARM_VOICE')) await speaker.checkVoice();
     // Launch is not what is measured: let the dictionary and voices load.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 4)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 4)),
+    );
 
     Finder tab(String label) => find.descendant(
       of: find.byType(NavigationBar),
