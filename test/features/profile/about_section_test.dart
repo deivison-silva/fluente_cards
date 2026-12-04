@@ -1,7 +1,6 @@
 import 'package:fluent_cards/app/app.dart';
 import 'package:fluent_cards/app/links/app_links.dart';
 import 'package:fluent_cards/features/cards/data/in_memory_flashcard_repository.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
