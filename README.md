@@ -4,7 +4,7 @@
 
 Aplicativo Flutter **offline-first** de **revisão espaçada** para praticar frases em inglês todos os dias, pensado para quem fala português. Você cria o card falando em português e o app traduz no próprio celular. A frase vem com a pronúncia (IPA, leitura aproximada e fala rápida), e a revisão pode ser por leitura, só de ouvido ou por ditado.
 
-Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o app usa arquitetura `feature-first`, `Cubit` (`flutter_bloc`), SQLite com **Drift**, o algoritmo SM-2 em Dart puro e cerca de 290 testes automatizados rodando no CI.
+Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o app usa arquitetura `feature-first`, `Cubit` (`flutter_bloc`), SQLite com **Drift**, o algoritmo SM-2 em Dart puro e cerca de 350 testes automatizados rodando no CI.
 
 ## Telas
 
@@ -18,10 +18,15 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 
 ## Funcionalidades
 
-**Criar cards**
+**Primeiro uso**
+- **Tutorial de 5 telas** na primeira abertura: para quem o app serve (e para quem não serve), como criar cards, a pronúncia com um exemplo que dá para ouvir, a revisão e a rotina, com atalho para ligar os lembretes. Pode ser revisto em Perfil › Sobre.
+
+**Criar e editar cards**
 - **Ditado em português:** você fala ou digita a frase e o app traduz para o inglês **no próprio celular** (Google ML Kit, offline depois de um download único de ~60 MB). O inglês é traduzido de volta para o português, para você conferir se o sentido bateu.
 - **Português informal entendido:** "tô", "pra" e "cê" são normalizados antes de traduzir.
 - **Memória de correções:** quando você corrige uma tradução, o app guarda a sua versão e a usa nas próximas vezes. As correções podem ser vistas, editadas e apagadas no Perfil.
+- **Avisos de gramática:** a tradução de volta só confere o sentido. Por isso o editor aponta, enquanto você digita, três deslizes comuns de quem parte do português: pergunta indireta com a ordem invertida (*tell me where **is the station***), sujeito omitido (*Is raining*) e idade com *have* (*I have 30 years*).
+- **Edição assistida:** ao editar um card, o painel do português vem preenchido com o verso, para ajustar e traduzir de novo, com "Voltar ao original".
 
 **Pronúncia** (no verso do card e ao vivo no editor)
 - **IPA** do inglês americano, no estilo dos dicionários para estudantes, com vogais longas marcadas (ʃiːp × ʃɪp).
@@ -33,16 +38,17 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 **Revisão**
 - **SM-2** com passos de aprendizagem no mesmo dia (10 min → 1 h → 1 dia).
 - **Meta diária** que limita a fila do dia; ao cumpri-la, há uma "rodada extra" opcional.
-- **Três modos:**
+- **Quatro modos:**
   - **Leitura:** a frase aparece no card.
   - **Escuta:** a frase toca com o texto escondido.
   - **Ditado:** você escreve o que ouviu e o app confere palavra por palavra (acertou, quase, errou ou faltou). O que soa igual conta igual: maiúsculas, pontuação, apóstrofos ("Im", "its"), contrações ("I'm" = "I am") e números ("2" = "two") não são erros.
+  - **Fala:** o card mostra o português e você diz (ou digita) em inglês. A resposta é conferida pelo som, como no ditado, e depois a frase certa toca. É o treino de produzir a frase, não só de reconhecê-la.
 - **Voz em inglês** do próprio aparelho, com três velocidades (Devagar, Calma, Natural) e um botão "ouvir devagar" em todo card. Se o celular não tem voz em inglês, o app explica como instalar.
 - **Desfazer avaliação,** sequência de dias, combos, mensagens de incentivo e confete ao concluir.
 
 **Lembretes e dados**
 - **Lembretes locais** que respeitam a meta diária, com horário de silêncio e sem push.
-- **Backup automático diário** numa pasta que você escolhe, guardando os últimos 7 dias. Os arquivos ficam no aparelho mesmo se o app for desinstalado.
+- **Backup automático diário** numa pasta que você escolhe, guardando os últimos 7 dias. Os arquivos ficam no aparelho mesmo se o app for desinstalado. Depois da primeira revisão, a Início pede para ligá-lo (e "Agora não" adia por uma semana).
 - **"Enviar uma cópia"** para o Drive ou o e-mail, e **restaurar** a partir de um arquivo ou colando o JSON.
 
 ## Arquitetura
@@ -50,7 +56,7 @@ Tudo roda no aparelho: não há conta, servidor nem custo por uso. Por baixo, o 
 ```mermaid
 flowchart LR
   Shell["AppShell (NavigationBar)"] --> HomeUI["HomePage"]
-  Shell --> ReviewUI["ReviewPage (Leitura / Escuta / Ditado)"]
+  Shell --> ReviewUI["ReviewPage (Leitura / Escuta / Ditado / Fala)"]
   Shell --> LibraryUI["CardsLibraryPage / CardEditorPage"]
   HomeUI --> HomeCubit["HomeCubit"]
   ReviewUI --> ReviewCubit["ReviewCubit"]
@@ -113,9 +119,9 @@ Cada recurso fica em `lib/features/<recurso>/{domain,data,presentation}`. Integr
 - **1.6.0:** backup automático diário (7 dias), "Enviar uma cópia" e restauração por arquivo, modo escuta, velocidade da voz e o botão "ouvir devagar".
 - **1.7.0:** modos de revisão (Leitura, Escuta e Ditado), com o ditado conferido palavra por palavra, e a seção "Na fala rápida" na pronúncia.
 - **1.7.1:** o ditado aceita o que soa igual ("Im", "its", "dont"), e os botões de voz deixaram de cobrir frases longas. Capturas de tela atualizadas.
+- **1.8.0:** tutorial de primeiro uso, modo Fala (português → inglês falado), edição assistida pelo painel do português, avisos de gramática no editor e pedido de backup na Início.
 
 **Próximos passos (publicação na Play Store, adiada por enquanto):**
-- primeiro uso guiado;
 - relatório de erros;
 - tela "Sobre" com contato e política de privacidade;
 - backup nativo do Android para a conta Google;
@@ -132,10 +138,10 @@ flutter run
 
 ## Qualidade, testes e CI
 
-O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **294 testes**, cobrindo:
-- **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida e português informal.
+O CI (`.github/workflows/ci.yml`) roda a geração de código, a verificação de formatação, a análise estática, os testes e o build do APK de release. São **352 testes**, cobrindo:
+- **Domínio:** SM-2, fila diária, sequência, lembretes, comparação do ditado, conversão ARPAbet → IPA e leitura, fala rápida, português informal e avisos de gramática (sem nenhum falso alarme no deck inicial).
 - **Dados:** `DeckJsonCodec`, repositórios em memória e Drift, memória de correções, o dicionário de pronúncia embutido e o backup automático (rotação de 7 dias, falhas e perda de acesso à pasta).
-- **Telas:** Início, revisão (voz, modos Escuta e Ditado), biblioteca, editor com tradução, Perfil, pronúncia e confete.
+- **Telas:** tutorial, Início (com o pedido de backup), revisão (voz, modos Escuta, Ditado e Fala), biblioteca, editor com tradução e edição assistida, Perfil, pronúncia e confete.
 
 As capturas são do emulador (320×640), com a barra de status padronizada.
 
