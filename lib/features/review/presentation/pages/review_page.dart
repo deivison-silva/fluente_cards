@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:fluent_cards/app/copy/fun_copy.dart';
 import 'package:fluent_cards/app/speech/card_speaker.dart';
+import 'package:fluent_cards/app/speech/speech_input.dart';
 import 'package:fluent_cards/features/pronunciation/presentation/pronunciation_view.dart';
 import 'package:fluent_cards/app/speech/voice_help.dart';
 import 'package:fluent_cards/app/theme/app_theme.dart';
@@ -135,7 +136,8 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
   /// The "no English voice" warning shows at most once per session.
   bool _warned = false;
 
-  /// Dictation: what the user typed for the current card, and how it went.
+  /// Dictation and Fala: the user's English for the current card, and how
+  /// it went.
   final _typed = TextEditingController();
   DictationResult? _dictation;
 
@@ -180,8 +182,10 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
 
   Future<void> _autoSpeak() async {
     final profile = context.read<ProfileCubit>().state;
-    // By ear, the phrase is the whole question: it always plays.
-    if (profile.autoSpeak || profile.reviewMode.byEar) {
+    final mode = profile.reviewMode;
+    // By ear, the phrase is the whole question: it always plays. In Fala it
+    // is the answer: it waits for the reveal.
+    if (!mode.hidesEnglish && (profile.autoSpeak || mode.byEar)) {
       await _speak(warn: !_warned);
     } else if (_voice == null) {
       // Still dim the speaker button right away when there is no voice.
@@ -225,13 +229,19 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
       );
   }
 
-  /// Dictation: compares what was typed, then shows the answer.
-  void _check(BuildContext context) {
+  /// Dictation and Fala: compares the user's English, then shows the
+  /// answer. In Fala, nothing said means just looking.
+  void _check(BuildContext context, ReviewMode mode) {
     FocusScope.of(context).unfocus();
+    final answer = _typed.text;
     setState(
-      () => _dictation = checkDictation(state.currentCard.front, _typed.text),
+      () => _dictation = mode == ReviewMode.speaking && answer.trim().isEmpty
+          ? null
+          : checkDictation(state.currentCard.front, answer),
     );
     _reveal(context);
+    // Fala: now the right English can be heard.
+    if (mode.hidesEnglish) _speak(warn: false);
   }
 
   void _reveal(BuildContext context) {
@@ -253,9 +263,11 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
     final progress = (state.currentIndex + 1) / state.totalCards;
     // Without a voice there is nothing to listen to: the text shows.
     final hasVoice = _voice == null || _voice == VoiceStatus.ready;
-    final mode = hasVoice
-        ? context.select<ProfileCubit, ReviewMode>((c) => c.state.reviewMode)
-        : ReviewMode.reading;
+    final chosen = context.select<ProfileCubit, ReviewMode>(
+      (c) => c.state.reviewMode,
+    );
+    // Fala needs no voice: the user is the one speaking.
+    final mode = hasVoice || !chosen.byEar ? chosen : ReviewMode.reading;
 
     return BlocListener<ProfileCubit, ProfileSettings>(
       listenWhen: (before, now) =>
@@ -324,9 +336,14 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                           ),
                           ReviewMode.dictation => _DictationFace(
                             controller: _typed,
-                            onSubmit: () => _check(context),
+                            onSubmit: () => _check(context, mode),
                             onReplay: _speak,
                             onSlower: () => _speak(slower: true),
+                          ),
+                          ReviewMode.speaking => _SpeakingFace(
+                            card: card,
+                            controller: _typed,
+                            onSubmit: () => _check(context, mode),
                           ),
                           ReviewMode.reading => _CardFace(
                             card: card,
@@ -339,6 +356,7 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                           showAnswer: true,
                           onTap: null,
                           dictation: _dictation,
+                          spoken: mode == ReviewMode.speaking,
                         ),
                       ),
                     ),
@@ -417,15 +435,28 @@ class _ReviewSessionViewState extends State<_ReviewSessionView> {
                 ? SizedBox(
                     key: const ValueKey('reveal-action'),
                     width: double.infinity,
-                    child: mode == ReviewMode.dictation
-                        ? FilledButton(
-                            onPressed: () => _check(context),
-                            child: const Text('Conferir'),
-                          )
-                        : FilledButton(
-                            onPressed: () => _reveal(context),
-                            child: const Text('Mostrar resposta'),
+                    child: switch (mode) {
+                      ReviewMode.dictation => FilledButton(
+                        onPressed: () => _check(context, mode),
+                        child: const Text('Conferir'),
+                      ),
+                      // Nothing said yet: just look at the answer.
+                      ReviewMode.speaking => ValueListenableBuilder(
+                        valueListenable: _typed,
+                        builder: (context, value, _) => FilledButton(
+                          onPressed: () => _check(context, mode),
+                          child: Text(
+                            value.text.trim().isEmpty
+                                ? 'Mostrar resposta'
+                                : 'Conferir',
                           ),
+                        ),
+                      ),
+                      _ => FilledButton(
+                        onPressed: () => _reveal(context),
+                        child: const Text('Mostrar resposta'),
+                      ),
+                    },
                   )
                 : Row(
                     key: const ValueKey('rating-actions'),
@@ -1068,6 +1099,7 @@ class _CardFace extends StatelessWidget {
     required this.showAnswer,
     required this.onTap,
     this.dictation,
+    this.spoken = false,
   });
 
   final Flashcard card;
@@ -1076,6 +1108,9 @@ class _CardFace extends StatelessWidget {
 
   /// How the dictation went, shown above the phrase.
   final DictationResult? dictation;
+
+  /// [dictation] is what the user said in Fala, not what they heard.
+  final bool spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -1103,7 +1138,7 @@ class _CardFace extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (showAnswer && dictation != null) ...[
-                    _DictationResultView(dictation!),
+                    _DictationResultView(dictation!, spoken: spoken),
                     const SizedBox(height: 20),
                   ],
                   Text(
@@ -1158,12 +1193,14 @@ class _ReviewModeButton extends StatelessWidget {
     ReviewMode.reading => Icons.menu_book_outlined,
     ReviewMode.listening => Icons.headphones_rounded,
     ReviewMode.dictation => Icons.keyboard_alt_outlined,
+    ReviewMode.speaking => Icons.record_voice_over_outlined,
   };
 
   static String hintFor(ReviewMode mode) => switch (mode) {
     ReviewMode.reading => 'Leitura: a frase aparece no card.',
     ReviewMode.listening => 'Escuta: ouça e tente entender antes de ler.',
     ReviewMode.dictation => 'Ditado: escreva o que ouviu e confira.',
+    ReviewMode.speaking => 'Fala: veja em português e diga em inglês.',
   };
 
   @override
@@ -1362,19 +1399,202 @@ class _DictationFace extends StatelessWidget {
   }
 }
 
+/// The front of a card in Fala: the Portuguese shows, the user says the
+/// English (or types it, where talking is not an option).
+class _SpeakingFace extends StatefulWidget {
+  const _SpeakingFace({
+    required this.card,
+    required this.controller,
+    required this.onSubmit,
+  });
+
+  final Flashcard card;
+  final TextEditingController controller;
+  final VoidCallback onSubmit;
+
+  @override
+  State<_SpeakingFace> createState() => _SpeakingFaceState();
+}
+
+class _SpeakingFaceState extends State<_SpeakingFace> {
+  late final SpeechInput _speech = context.read<SpeechInput>();
+  bool _listening = false;
+  SpeechFailure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onTextChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onTextChanged);
+    if (_listening) _speech.stop();
+    super.dispose();
+  }
+
+  /// Typing after a failed attempt: the old message no longer applies.
+  void _onTextChanged() {
+    if (_failure != null && !_listening) setState(() => _failure = null);
+  }
+
+  Future<void> _toggleListening() async {
+    if (_listening) {
+      await _speech.stop();
+      return;
+    }
+    HapticFeedback.selectionClick();
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _listening = true;
+      _failure = null;
+    });
+    await _speech.listen(
+      language: SpeechLanguage.english,
+      onText: (text) {
+        if (!mounted) return;
+        widget.controller.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+      },
+      onDone: (failure) {
+        if (!mounted) return;
+        setState(() {
+          _listening = false;
+          _failure = failure;
+        });
+        // Said something: check it right away.
+        if (failure == null && widget.controller.text.trim().isNotEmpty) {
+          widget.onSubmit();
+        }
+      },
+    );
+  }
+
+  static String _message(SpeechFailure failure) => switch (failure) {
+    SpeechFailure.permissionDenied =>
+      'O app precisa do microfone pra ouvir você.',
+    SpeechFailure.unavailable =>
+      'Seu celular não tem reconhecimento de voz. Dá pra digitar a frase.',
+    SpeechFailure.noMatch => 'Não entendi. Tenta de novo, com calma?',
+    SpeechFailure.network =>
+      'Sem internet pra reconhecer a voz. Digite a frase ou baixe o inglês '
+          'offline em Configurações › Google › Voz.',
+    SpeechFailure.other => 'O microfone falhou. Tenta de novo ou digite.',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final failure = _failure;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+        child: Column(
+          children: [
+            Text(
+              'Como se diz em inglês?',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              widget.card.back,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 20),
+            FilledButton.tonalIcon(
+              onPressed: _toggleListening,
+              style: _listening
+                  ? FilledButton.styleFrom(
+                      backgroundColor: theme.colorScheme.errorContainer,
+                      foregroundColor: theme.colorScheme.onErrorContainer,
+                    )
+                  : null,
+              icon: Icon(
+                _listening ? Icons.stop_circle_rounded : Icons.mic_rounded,
+              ),
+              label: Text(_listening ? 'Parar' : 'Falar em inglês'),
+            ),
+            if (_listening) ...[
+              const SizedBox(height: 10),
+              const LinearProgressIndicator(),
+            ],
+            if (failure != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _message(failure),
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
+              if (failure == SpeechFailure.permissionDenied)
+                TextButton(
+                  onPressed: _speech.openPermissionSettings,
+                  child: const Text('Permitir microfone'),
+                ),
+            ],
+            const SizedBox(height: 16),
+            TextField(
+              controller: widget.controller,
+              enabled: !_listening,
+              minLines: 1,
+              maxLines: 3,
+              // English on a Portuguese keyboard: see the dictation field.
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => widget.onSubmit(),
+              decoration: InputDecoration(
+                labelText: _listening ? 'Ouvindo…' : 'Ou digite em inglês',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Word by word: green heard, amber almost, red wrong or missing.
 class _DictationResultView extends StatelessWidget {
-  const _DictationResultView(this.result);
+  const _DictationResultView(this.result, {this.spoken = false});
 
   final DictationResult result;
+
+  /// Said in Fala rather than heard in Ditado.
+  final bool spoken;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.extension<ReviewRatingColors>()!;
     final scheme = theme.colorScheme;
-    final summary = result.isPerfect
+    final summary = spoken
+        ? result.isPerfect
+              ? 'Perfeito! Você disse tudo.'
+              : result.heard == result.total && !result.hasExtras
+              ? 'Quase perfeito! Confira o que está em amarelo.'
+              : result.heard == 0
+              ? 'Dessa vez não deu. Ouça e repita em voz alta.'
+              : 'Você acertou ${result.heard} de ${result.total} palavras.'
+        : result.isPerfect
         ? 'Perfeito! Você ouviu tudo.'
+        : result.heard == result.total && !result.hasExtras
+        ? 'Quase perfeito! Confira o que está em amarelo.'
         : result.heard == 0
         ? 'Dessa vez não deu. Ouça de novo com o texto.'
         : 'Você ouviu ${result.heard} de ${result.total} palavras.';

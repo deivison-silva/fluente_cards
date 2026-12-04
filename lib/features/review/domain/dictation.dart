@@ -52,6 +52,9 @@ class DictationResult {
       )
       .length;
 
+  /// Words that are not in the phrase were added.
+  bool get hasExtras => words.any((w) => w.mark == DictationMark.extra);
+
   bool get isPerfect =>
       words.every((w) => w.mark == DictationMark.correct) && total > 0;
 }

@@ -35,14 +35,20 @@ enum ReviewMode {
   listening('Escuta'),
 
   /// The phrase plays and the user types what they heard.
-  dictation('Ditado');
+  dictation('Ditado'),
+
+  /// The Portuguese shows and the user says (or types) it in English.
+  speaking('Fala');
 
   const ReviewMode(this.label);
 
   final String label;
 
   /// Starts by ear: the text is hidden and the phrase always plays.
-  bool get byEar => this != reading;
+  bool get byEar => this == listening || this == dictation;
+
+  /// The English is the answer: it must not play before it is revealed.
+  bool get hidesEnglish => this == speaking;
 }
 
 /// Accent colors the user can pick; index 0 is the original brand color.

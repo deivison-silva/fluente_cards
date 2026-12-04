@@ -53,22 +53,28 @@ class ProfilePage extends StatelessWidget {
                       title: Text('Modo de revisão'),
                       subtitle: Text(
                         'Escuta: a frase toca com o texto escondido. Ditado: '
-                        'você escreve o que ouviu. Também muda pelo fone na '
+                        'você escreve o que ouviu. Fala: você vê o português '
+                        'e diz em inglês. Também muda pelo ícone no topo da '
                         'revisão.',
                       ),
                     ),
+                    // Chips, not segments: four labels do not fit side by
+                    // side on a narrow phone, and chips wrap whole.
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: SegmentedButton<ReviewMode>(
-                        showSelectedIcon: false,
-                        segments: [
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
                           for (final mode in ReviewMode.values)
-                            ButtonSegment(value: mode, label: Text(mode.label)),
+                            ChoiceChip(
+                              label: Text(mode.label),
+                              selected: settings.reviewMode == mode,
+                              onSelected: (_) => context
+                                  .read<ProfileCubit>()
+                                  .setReviewMode(mode),
+                            ),
                         ],
-                        selected: {settings.reviewMode},
-                        onSelectionChanged: (selected) => context
-                            .read<ProfileCubit>()
-                            .setReviewMode(selected.single),
                       ),
                     ),
                     const ListTile(

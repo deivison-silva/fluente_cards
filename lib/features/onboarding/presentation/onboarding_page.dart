@@ -519,7 +519,7 @@ class _ReviewStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const _Label('Três jeitos de revisar'),
+        const _Label('Quatro jeitos de revisar'),
         const _Point(
           Icons.menu_book_rounded,
           'Leitura: a frase aparece no card.',
@@ -532,6 +532,11 @@ class _ReviewStep extends StatelessWidget {
           Icons.keyboard_rounded,
           'Ditado: você escreve o que ouviu e o app confere palavra por '
           'palavra.',
+        ),
+        const _Point(
+          Icons.record_voice_over_rounded,
+          'Fala: você vê a frase em português e diz em inglês. É o treino '
+          'para não travar na hora de falar.',
         ),
         const _Point(
           Icons.undo_rounded,

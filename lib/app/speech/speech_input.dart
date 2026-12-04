@@ -17,14 +17,27 @@ enum SpeechFailure {
   noMatch,
 
   /// The recognizer needs the network and there is none, and the offline
-  /// Portuguese pack is not installed.
+  /// pack for the language is not installed.
   network,
 
   /// Anything else.
   other,
 }
 
-/// Dictation in Brazilian Portuguese, through the phone's own recognizer.
+/// The language the user speaks.
+enum SpeechLanguage {
+  /// Creating cards: the phrase the user wants to learn.
+  portuguese('pt_BR'),
+
+  /// Reviewing in "Fala": the user's answer in English.
+  english('en_US');
+
+  const SpeechLanguage(this.localeId);
+
+  final String localeId;
+}
+
+/// Dictation through the phone's own recognizer.
 abstract interface class SpeechInput {
   /// Starts listening. [onText] gets the words as they are recognized;
   /// [onDone] fires once when listening ends, with the failure if any.
@@ -33,6 +46,7 @@ abstract interface class SpeechInput {
   Future<bool> listen({
     required void Function(String text) onText,
     required void Function(SpeechFailure? failure) onDone,
+    SpeechLanguage language = SpeechLanguage.portuguese,
   });
 
   /// Stops listening; the last words recognized are kept.
@@ -51,6 +65,7 @@ class NoopSpeechInput implements SpeechInput {
   Future<bool> listen({
     required void Function(String text) onText,
     required void Function(SpeechFailure? failure) onDone,
+    SpeechLanguage language = SpeechLanguage.portuguese,
   }) async {
     onDone(SpeechFailure.unavailable);
     return false;
@@ -81,12 +96,11 @@ class DeviceSpeechInput implements SpeechInput {
   SpeechFailure? _lastFailure;
   bool _heardSomething = false;
 
-  static const _locale = 'pt_BR';
-
   @override
   Future<bool> listen({
     required void Function(String text) onText,
     required void Function(SpeechFailure? failure) onDone,
+    SpeechLanguage language = SpeechLanguage.portuguese,
   }) async {
     try {
       final ready = await _speech.initialize(
@@ -112,7 +126,7 @@ class DeviceSpeechInput implements SpeechInput {
           onText(result.recognizedWords);
         },
         listenOptions: SpeechListenOptions(
-          localeId: _locale,
+          localeId: language.localeId,
           listenMode: ListenMode.dictation,
           partialResults: true,
           cancelOnError: true,

@@ -49,12 +49,15 @@ class _FakeSpeech implements SpeechInput {
   final String? heard;
   final SpeechFailure? failure;
   int settingsOpened = 0;
+  final List<SpeechLanguage> languages = [];
 
   @override
   Future<bool> listen({
     required void Function(String text) onText,
     required void Function(SpeechFailure? failure) onDone,
+    SpeechLanguage language = SpeechLanguage.portuguese,
   }) async {
+    languages.add(language);
     if (heard != null) onText(heard!);
     onDone(failure);
     return failure == null;
@@ -196,17 +199,19 @@ void main() {
   });
 
   testWidgets('dictation goes straight to the translation', (tester) async {
+    final speech = _FakeSpeech(heard: phrase);
     await openNewCard(
       tester,
       translator: _FakeTranslator(TranslatorStatus.ready, {
         phrase: translation,
       }),
-      speech: _FakeSpeech(heard: phrase),
+      speech: speech,
     );
     await tester.tap(find.byTooltip('Falar em português'));
     await tester.pumpAndSettle();
 
     expect(fieldText(tester, 'Frente (inglês)'), translation.english);
+    expect(speech.languages, [SpeechLanguage.portuguese]);
   });
 
   testWidgets('microphone denied: explains and opens the app settings', (
